@@ -57,6 +57,15 @@ A **Custom** section is also available for a specific influence percentage and I
 #### 8. Keyframe Markers (`KeyframeMarkers.jsx`)
 Drops a marker at every frame that has a keyframe, named after the propert(y/ies) animated there (e.g. `Position, Scale`). Choose **layer markers** (placed directly on each selected layer — the default) or **comp markers** (placed on the composition's timeline, prefixed with the layer name, e.g. `Logo (Position, Scale) | Text (Opacity)`). With **"Surface keyframes from inside pre-comps"** (on by default), a pre-comp layer also gets markers for the keyframes animated on its *nested* layers — converted to the outer timeline and labeled with their path (e.g. `Logo > Circle (Position)`) — so you can see where the animation is without opening the pre-comp. Multiple keyframes landing on the same frame are combined into a single marker instead of stacking duplicates, and re-running the script won't duplicate text already present in a marker. Choose between the active composition only or every composition in the project (including pre-comps) in one pass, optionally restrict to selected layers or already-selected keyframes, and toggle whether property names are included in the marker text.
 
+#### 9. Audio Fade Out (`AudioFadeOut.jsx`)
+Adds a clean fade out to the selected audio layer(s), timed to end exactly at the end of the comp — or at the layer's out point if it ends earlier, or at the work area end if you tick that option. The level drops from whatever the layer is playing at the start of the fade (existing keyframes are respected) to -96 dB (silence) on the comp's last frame. One-click 1s / 2s / 3s / 5s buttons or a custom duration. Four curves:
+* **Natural (Exponential)** — the default. The volume drops at an even rate to the ear, like Premiere's Exponential Fade. Best for music and VO.
+* **Smooth S-Curve** — gentle start and a soft tail.
+* **Equal Power** — holds the volume longer, then drops off at the end.
+* **Linear dB** — two keyframes, a straight line in dB.
+
+The curves are built from frame-snapped linear keyframes (about 15 per second), so the fade sounds the same in preview and in the render.
+
 ---
 
 ### Installation
