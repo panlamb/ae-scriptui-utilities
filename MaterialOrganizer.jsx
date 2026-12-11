@@ -1,7 +1,7 @@
-// MaterialOrganizer v1.1 · After Effects · Panos Lambrakis · panlamb.github.io/portfolio/tools/
+// MaterialOrganizer v1.2 · After Effects · Panos Lambrakis · panlamb.github.io/portfolio/tools/
 {
     function buildMaterialOrganizerUI(thisObj) {
-        var win = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Material Organizer v1.1", undefined, {resizeable: true});
+        var win = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Material Organizer v1.2", undefined, {resizeable: true});
         win.orientation = "column";
         win.alignChildren = ["fill", "top"];
         win.spacing = 8;
@@ -51,6 +51,7 @@
         persistedOptions.push({ key: "protectFolderName", ctrl: txtProtectFolder, type: "text" });
 
         var chkFinalComps = addOption(pnlOpts, "routeFinalComps", "Also auto-move top-level comps (not used in any other comp) into it", true);
+        var chkPullPrecomps = addOption(pnlOpts, "pullPrecomps", "    ...and move precomps out of it (comps used inside another comp)", true);
 
         var chkPrefix         = addOption(pnlOpts, "prefix",         "Number folders for a fixed sort order", true);
         var chkFlatten        = addOption(pnlOpts, "flatten",        "Reorganize items already inside folders", true);
@@ -70,10 +71,20 @@
         txtProtectFolder.onChange = saveAllSettings;
 
         chkProtectFolder.onClick = function () {
-            chkFinalComps.enabled = chkProtectFolder.value;
+            updateFinalCompsControls();
             saveAllSettings();
         };
-        chkFinalComps.enabled = chkProtectFolder.value;
+        chkFinalComps.onClick = function () {
+            updateFinalCompsControls();
+            saveAllSettings();
+        };
+        // Ο protected φάκελος μένει άθικτος, εκτός από τα comps: με το auto-routing ενεργό, ένα precomp
+        // που έφτιαξε το AE μέσα του (Precompose μέσα σε final comp) βγαίνει στο Compositions.
+        function updateFinalCompsControls() {
+            chkFinalComps.enabled = chkProtectFolder.value;
+            chkPullPrecomps.enabled = chkProtectFolder.value && chkFinalComps.value;
+        }
+        updateFinalCompsControls();
 
         // --- Actions ---
         var btnCreateStructure = win.add("button", undefined, "Create Folder Structure");
@@ -541,7 +552,7 @@
             app.beginUndoGroup("Organize Project Materials");
             folderCache = {};
 
-            var moved = 0, renamed = 0, labeled = 0, skipped = 0, dissolved = 0, projectsGrouped = 0, finalCompsRouted = 0, emptyRemoved = 0;
+            var moved = 0, renamed = 0, labeled = 0, skipped = 0, dissolved = 0, projectsGrouped = 0, finalCompsRouted = 0, emptyRemoved = 0, precompsPulled = 0;
 
             try {
                 // Snapshot: ποιοι φάκελοι είχαν περιεχόμενο πριν (για να σβήσουμε μόνο όσους αδειάσουμε εμείς)
@@ -556,6 +567,7 @@
                 // Αν είναι ενεργό το auto-routing, φτιάξε (ή βρες) τον protected φάκελο τώρα,
                 // ώστε να υπάρχει έτοιμος να δεχτεί τα "κορυφαία" comps στο ίδιο πέρασμα.
                 var routeFinalComps = chkProtectFolder.value && chkFinalComps.value;
+                var pullPrecomps = routeFinalComps && chkPullPrecomps.value;
                 var finalCompsFolder = null;
                 if (routeFinalComps) {
                     var protectName = txtProtectFolder.text.replace(/^\s+|\s+$/g, "");
@@ -590,15 +602,26 @@
                     if (item instanceof FolderItem) continue;
 
                     var isExcluded = false;
+                    var onlyInProtected = true;
                     for (var ef = 0; ef < excludedFolders.length; ef++) {
-                        if (isInsideFolder(item, excludedFolders[ef])) { isExcluded = true; break; }
+                        if (isInsideFolder(item, excludedFolders[ef])) {
+                            isExcluded = true;
+                            if (!sameItem(excludedFolders[ef], protectedFolder)) onlyInProtected = false;
+                        }
                     }
+
+                    // Precomp μέσα στον protected φάκελο (π.χ. από Precompose σε final comp) -> βγαίνει στο Compositions.
+                    // Μόνο comps που χρησιμοποιούνται σε άλλο comp· τίποτα άλλο μέσα στον φάκελο δεν αγγίζεται.
+                    var pullOut = isExcluded && onlyInProtected && pullPrecomps &&
+                        (item instanceof CompItem) && item.usedIn.length > 0;
+                    if (pullOut) isExcluded = false;
+
                     if (isExcluded) {
                         skipped++;
                         continue;
                     }
 
-                    if (!chkFlatten.value && !sameItem(item.parentFolder, app.project.rootFolder)) {
+                    if (!pullOut && !chkFlatten.value && !sameItem(item.parentFolder, app.project.rootFolder)) {
                         skipped++;
                         continue;
                     }
@@ -606,7 +629,7 @@
                     var category = categorizeFull(item, dupExtras, chkMissing.value, chkDuplicates.value, chkUnused.value, chkDesignFiles.value, routeFinalComps);
                     if (!category) { skipped++; continue; }
 
-                    targets.push({ item: item, category: category });
+                    targets.push({ item: item, category: category, pulled: pullOut });
                     if (!byCategory[category]) byCategory[category] = [];
                     byCategory[category].push(item);
                 }
@@ -647,6 +670,7 @@
                         t.item.parentFolder = folder;
                         moved++;
                         if (isFinalComp) finalCompsRouted++;
+                        if (t.pulled) precompsPulled++;
                     }
                     if (chkColorLabel.value && !isFinalComp) {
                         var lbl = categoryIndex(t.category);
@@ -662,6 +686,7 @@
                 statusText.text = "Done. Moved: " + moved + "  |  Renamed: " + renamed + "  |  Labeled: " + labeled +
                     "  |  Left as is: " + skipped + "  |  Import folders dissolved: " + dissolved +
                     "  |  Projects grouped: " + projectsGrouped + "  |  Final comps routed: " + finalCompsRouted +
+                    "  |  Precomps moved out of " + (protectedFolder ? protectedFolder.name : "protected folder") + ": " + precompsPulled +
                     "  |  Empty folders removed: " + emptyRemoved;
             } catch (err) {
                 alert("Σφάλμα κατά την οργάνωση: " + err.toString());
