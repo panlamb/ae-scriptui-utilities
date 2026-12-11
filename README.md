@@ -38,9 +38,14 @@ Applies a Posterize Time effect to selected layers to simulate stop-motion frame
 #### 6. Material Organizer (`MaterialOrganizer.jsx`)
 One-click cleanup of the Project panel. **Create Folder Structure** sets up the empty type-based folders right after starting a new project, ready to drop material into. **Organize Materials** then sorts every item into those folders (Compositions, Video Footage, Images, Audio, Solids, Design Files, Placeholders), with optional numbered prefixes for a fixed sort order, a dedicated folder for duplicate and unused footage, and flagging of missing/offline footage. Can reorganize items already buried in existing subfolders in one pass, while leaving a named folder (e.g. your "Final Comps" delivery folder) completely untouched — and with "Also auto-move top-level comps into it" (on by default), any comp that isn't used as a layer inside any other comp (i.e. a likely final/output comp) is automatically routed into that folder too, creating it if it doesn't exist yet, instead of landing in the generic Compositions folder alongside your pre-comps — comps that AE auto-creates from a layered PSD/AI/EPS/PDF import are recognized and excluded from this routing, since those aren't final comps either. Also includes:
 * **Color-labeling** items automatically by category.
-* **Sequential renaming** of items within each folder for a tidy, ordered list.
-* **Design file grouping** — puts every `.ai` / `.eps` / `.pdf` / `.psd` file into one "Design Files" folder, and dissolves the auto-generated `"<file> Layers"` folders After Effects creates on a layered import (its contents get swept into the same folder instead).
+* **Sequential renaming** of footage within each folder for a tidy, ordered list (comps are never renamed, so `comp("Name")` expressions keep working).
+* **Design file grouping** — puts every `.ai` / `.eps` / `.pdf` / `.psd` file into one "Design Files" folder, and dissolves the auto-generated `"<file> Layers"` folders After Effects creates on a layered import (only real import folders — your own folders that happen to end in "Layers", or anything inside the protected folder or an imported project, are left alone) (its contents get swept into the same folder instead).
 * **Projects folder** — when you import another `.aep` project, its wrapper folder (kept intact, with everything inside it) gets moved into a dedicated "Projects" folder instead of sitting loose at the root.
+* **Smart duplicates** — from each group of duplicate footage, the most-used copy stays in its proper folder; only the extra copies go to "Duplicate Footage".
+* **Keeps your sub-folders** — an item already inside the right category folder (e.g. `01_Compositions/Precomps`) stays where it is.
+* **Self-healing folders** — toggling numbering on/off, or AE's own "Solids" folder, never creates a second copy of a category folder; matching folders are renamed and merged.
+* **Empty-folder cleanup** — folders emptied by the run are removed (the base folder structure and your protected folder are never touched).
+* **Remembers your options** between sessions.
 * **Project Report** — item counts per category, total footage size on disk, and duplicate-file groups.
 * **Font & Effects Audit** — lists every font and effect/plugin used across the project, flagging non-native ones, for a clean handoff.
 

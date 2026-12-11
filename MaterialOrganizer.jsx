@@ -6,6 +6,32 @@
         win.spacing = 8;
         win.margins = 10;
 
+        // --- Αποθήκευση ρυθμίσεων ανάμεσα σε sessions (app.settings) ---
+        var SETTINGS_SECTION = "PanLamb_MaterialOrganizer";
+        var persistedOptions = []; // { key, ctrl, type: "bool" | "text" }
+
+        function loadSetting(key, def) {
+            try {
+                if (app.settings.haveSetting(SETTINGS_SECTION, key)) return app.settings.getSetting(SETTINGS_SECTION, key);
+            } catch (eLoad) {}
+            return def;
+        }
+
+        function saveAllSettings() {
+            for (var s = 0; s < persistedOptions.length; s++) {
+                var o = persistedOptions[s];
+                var v = (o.type === "bool") ? (o.ctrl.value ? "1" : "0") : o.ctrl.text;
+                try { app.settings.saveSetting(SETTINGS_SECTION, o.key, v); } catch (eSave) {}
+            }
+        }
+
+        function addOption(parent, key, label, def) {
+            var cb = parent.add("checkbox", undefined, label);
+            cb.value = loadSetting(key, def ? "1" : "0") === "1";
+            persistedOptions.push({ key: key, ctrl: cb, type: "bool" });
+            return cb;
+        }
+
         // --- Options ---
         var pnlOpts = win.add("panel", undefined, "Options");
         pnlOpts.orientation = "column";
@@ -17,49 +43,36 @@
         grpProtect.orientation = "row";
         grpProtect.alignChildren = ["left", "center"];
 
-        var chkProtectFolder = grpProtect.add("checkbox", undefined, "Keep this folder untouched:");
-        chkProtectFolder.value = true;
+        var chkProtectFolder = addOption(grpProtect, "protectFolder", "Keep this folder untouched:", true);
 
-        var txtProtectFolder = grpProtect.add("edittext", undefined, "Final Comps");
+        var txtProtectFolder = grpProtect.add("edittext", undefined, loadSetting("protectFolderName", "Final Comps"));
         txtProtectFolder.characters = 14;
+        persistedOptions.push({ key: "protectFolderName", ctrl: txtProtectFolder, type: "text" });
 
-        var chkFinalComps = pnlOpts.add("checkbox", undefined, "Also auto-move top-level comps (not used in any other comp) into it");
-        chkFinalComps.value = true;
+        var chkFinalComps = addOption(pnlOpts, "routeFinalComps", "Also auto-move top-level comps (not used in any other comp) into it", true);
+
+        var chkPrefix         = addOption(pnlOpts, "prefix",         "Number folders for a fixed sort order", true);
+        var chkFlatten        = addOption(pnlOpts, "flatten",        "Reorganize items already inside folders", true);
+        var chkDesignFiles    = addOption(pnlOpts, "designFiles",    "Group design files into their own folder (AI / EPS / PDF / PSD)", true);
+        var chkDissolveLayers = addOption(pnlOpts, "dissolveLayers", "Dissolve auto-generated \"<file> Layers\" import folders", true);
+        var chkGroupProjects  = addOption(pnlOpts, "groupProjects",  "Group imported .aep projects into a \"Projects\" folder", true);
+        var chkDuplicates     = addOption(pnlOpts, "duplicates",     "Separate duplicate footage (keeps the most-used copy in place)", true);
+        var chkUnused         = addOption(pnlOpts, "unused",         "Group unused footage into its own folder", true);
+        var chkMissing        = addOption(pnlOpts, "missing",        "Flag missing/offline footage", true);
+        var chkColorLabel     = addOption(pnlOpts, "colorLabel",     "Color-label items by category", true);
+        var chkRemoveEmpty    = addOption(pnlOpts, "removeEmpty",    "Remove folders left empty after organizing", true);
+        var chkRenameItems    = addOption(pnlOpts, "renameItems",    "Number footage names within each folder (comps are never renamed)", false);
+
+        for (var po = 0; po < persistedOptions.length; po++) {
+            if (persistedOptions[po].type === "bool") persistedOptions[po].ctrl.onClick = saveAllSettings;
+        }
+        txtProtectFolder.onChange = saveAllSettings;
 
         chkProtectFolder.onClick = function () {
             chkFinalComps.enabled = chkProtectFolder.value;
+            saveAllSettings();
         };
         chkFinalComps.enabled = chkProtectFolder.value;
-
-        var chkPrefix   = pnlOpts.add("checkbox", undefined, "Number folders for a fixed sort order");
-        chkPrefix.value = true;
-
-        var chkFlatten  = pnlOpts.add("checkbox", undefined, "Reorganize items already inside folders");
-        chkFlatten.value = true;
-
-        var chkDesignFiles = pnlOpts.add("checkbox", undefined, "Group design files into their own folder (AI / EPS / PDF / PSD)");
-        chkDesignFiles.value = true;
-
-        var chkDissolveLayers = pnlOpts.add("checkbox", undefined, "Dissolve auto-generated \"<file> Layers\" import folders");
-        chkDissolveLayers.value = true;
-
-        var chkGroupProjects = pnlOpts.add("checkbox", undefined, "Group imported .aep projects into a \"Projects\" folder");
-        chkGroupProjects.value = true;
-
-        var chkDuplicates = pnlOpts.add("checkbox", undefined, "Separate duplicate footage (same source file)");
-        chkDuplicates.value = true;
-
-        var chkUnused   = pnlOpts.add("checkbox", undefined, "Group unused footage into its own folder");
-        chkUnused.value = true;
-
-        var chkMissing  = pnlOpts.add("checkbox", undefined, "Flag missing/offline footage");
-        chkMissing.value = true;
-
-        var chkColorLabel = pnlOpts.add("checkbox", undefined, "Color-label items by category");
-        chkColorLabel.value = true;
-
-        var chkRenameItems = pnlOpts.add("checkbox", undefined, "Number item names within each folder");
-        chkRenameItems.value = false;
 
         // --- Actions ---
         var btnCreateStructure = win.add("button", undefined, "Create Folder Structure");
@@ -109,22 +122,54 @@
             return num + "_" + baseName;
         }
 
-        // Εντοπισμός (ή δημιουργία) φακέλου στη ρίζα του project με το ζητούμενο base name
+        // Από όνομα φακέλου ("04_Audio" ή "Audio") -> base name κατηγορίας, ή null αν δεν είναι φάκελος κατηγορίας
+        function categoryBaseOf(folderName) {
+            var m = /^\d{2,3}_(.+)$/.exec(folderName);
+            var base = m ? m[1] : folderName;
+            return categoryIndex(base) > 0 ? base : null;
+        }
+
+        function moveFolderContents(fromFolder, toFolder) {
+            var kids = [];
+            for (var k = 1; k <= fromFolder.numItems; k++) kids.push(fromFolder.item(k));
+            for (var j = 0; j < kids.length; j++) kids[j].parentFolder = toFolder;
+        }
+
+        // Εντοπισμός (ή δημιουργία) φακέλου στη ρίζα του project με το ζητούμενο base name.
+        // Αναγνωρίζει τον φάκελο με ή χωρίς αριθμό μπροστά (ή με παλιό αριθμό), τον μετονομάζει στο σωστό
+        // όνομα και ενώνει τυχόν διπλότυπους (π.χ. "Solids" του AE + "05_Solids") σε έναν.
         var folderCache = {};
         function getOrCreateFolder(baseName) {
             if (folderCache[baseName]) return folderCache[baseName];
 
             var wanted = folderDisplayName(baseName);
-            for (var i = 1; i <= app.project.numItems; i++) {
-                var it = app.project.item(i);
-                if (it instanceof FolderItem && it.parentFolder === app.project.rootFolder && it.name === wanted) {
-                    folderCache[baseName] = it;
-                    return it;
-                }
+            var root = app.project.rootFolder;
+            var matches = [];
+            for (var i = 1; i <= root.numItems; i++) {
+                var it = root.item(i);
+                if (it instanceof FolderItem && categoryBaseOf(it.name) === baseName) matches.push(it);
             }
-            var newFolder = app.project.items.addFolder(wanted);
-            folderCache[baseName] = newFolder;
-            return newFolder;
+
+            var target = null;
+            for (var m = 0; m < matches.length; m++) {
+                if (matches[m].name === wanted) { target = matches[m]; break; }
+            }
+            if (!target && matches.length > 0) target = matches[0];
+
+            if (!target) {
+                target = app.project.items.addFolder(wanted);
+            } else if (target.name !== wanted) {
+                target.name = wanted;
+            }
+
+            for (var o = 0; o < matches.length; o++) {
+                if (matches[o] === target) continue;
+                moveFolderContents(matches[o], target);
+                try { matches[o].remove(); } catch (eMerge) {}
+            }
+
+            folderCache[baseName] = target;
+            return target;
         }
 
         // Εσωτερικό sentinel category: "κορυφαίο" comp (δεν χρησιμοποιείται μέσα σε κανένα άλλο comp),
@@ -198,15 +243,15 @@
             return null; // FolderItem ή μη αναγνωρίσιμος τύπος -> δεν μετακινείται
         }
 
-        // Πλήρης ταξινόμηση: εφαρμόζει duplicate/unused overrides πάνω στη βασική κατηγορία
-        function categorizeFull(item, dupMap, includeMissing, includeDuplicate, includeUnused, includeDesignFiles, routeFinalComps) {
+        // Πλήρης ταξινόμηση: εφαρμόζει duplicate/unused overrides πάνω στη βασική κατηγορία.
+        // dupExtras: id -> true για τα "περιττά" αντίγραφα (όχι αυτό που κρατάμε στη θέση του).
+        function categorizeFull(item, dupExtras, includeMissing, includeDuplicate, includeUnused, includeDesignFiles, routeFinalComps) {
             var base = categorizeBase(item, includeMissing, includeDesignFiles, routeFinalComps);
             if (!base) return null;
             if (base === "Missing Footage" || base === FINAL_COMPS_CATEGORY) return base;
 
-            if (includeDuplicate && item instanceof FootageItem && item.file) {
-                var grp = dupMap[duplicateKeyFor(item)];
-                if (grp && grp.length > 1) return "Duplicate Footage";
+            if (includeDuplicate && item instanceof FootageItem && dupExtras[item.id]) {
+                return "Duplicate Footage";
             }
 
             if (includeUnused && item instanceof FootageItem && item.usedIn.length === 0) {
@@ -238,43 +283,78 @@
             return false;
         }
 
+        function isInsideAnyFolder(item, folders) {
+            for (var f = 0; f < folders.length; f++) {
+                if (isInsideFolder(item, folders[f])) return true;
+            }
+            return false;
+        }
+
+        // Επιβεβαιώνει ότι ένας φάκελος "<x> Layers" είναι πράγματι του AE από layered import:
+        // κάθε item μέσα του είναι layer από ΕΝΑ design αρχείο που λέγεται "<x>" (με ή χωρίς extension).
+        // Έτσι δεν διαλύονται φάκελοι του χρήστη που απλώς τελειώνουν σε " Layers" (π.χ. "Character Layers").
+        function isImportLayerFolder(folder) {
+            if (folder.numItems === 0) return false;
+            var stem = folder.name.replace(/\sLayers$/, "").toLowerCase();
+
+            for (var k = 1; k <= folder.numItems; k++) {
+                var kid = folder.item(k);
+                if (!(kid instanceof FootageItem) || !kid.file) return false;
+                var fileName = kid.file.name.toLowerCase();
+                var ext = fileName.split(".").pop();
+                if (ext !== "psd" && ext !== "ai" && ext !== "eps" && ext !== "pdf") return false;
+                var fileStem = fileName.replace(/\.[^.]+$/, "");
+                if (fileName !== stem && fileStem !== stem) return false;
+            }
+            return true;
+        }
+
         // Διαλύει τους φακέλους "<αρχείο> Layers" που φτιάχνει αυτόματα το AE σε layered import PSD/AI:
         // ανεβάζει όλα τα περιεχόμενά τους στη ρίζα (θα ταξινομηθούν κανονικά στη συνέχεια) και διαγράφει τον άδειο φάκελο.
-        function dissolveImportLayerFolders() {
+        // Δεν αγγίζει φακέλους μέσα στον protected φάκελο ή μέσα σε imported .aep projects.
+        function dissolveImportLayerFolders(excludedFolders) {
             var count = 0;
             var candidates = [];
 
             for (var i = 1; i <= app.project.numItems; i++) {
                 var it = app.project.item(i);
-                if (it instanceof FolderItem && /\sLayers$/.test(it.name)) candidates.push(it);
+                if (it instanceof FolderItem && /\sLayers$/.test(it.name) &&
+                    !isInsideAnyFolder(it, excludedFolders) && isImportLayerFolder(it)) {
+                    candidates.push(it);
+                }
             }
 
             for (var c = 0; c < candidates.length; c++) {
-                var folder = candidates[c];
-                var kids = [];
-                for (var j = 1; j <= app.project.numItems; j++) {
-                    var kid = app.project.item(j);
-                    if (kid.parentFolder === folder) kids.push(kid);
-                }
-                for (var k = 0; k < kids.length; k++) {
-                    kids[k].parentFolder = app.project.rootFolder;
-                }
-                try { folder.remove(); count++; } catch (eRemove) {}
+                moveFolderContents(candidates[c], app.project.rootFolder);
+                try { candidates[c].remove(); count++; } catch (eRemove) {}
             }
 
             return count;
         }
 
+        function hasAepAncestor(item) {
+            var p = item.parentFolder;
+            while (p && p !== app.project.rootFolder) {
+                if (/\.aep$/i.test(p.name)) return true;
+                p = p.parentFolder;
+            }
+            return false;
+        }
+
         // Εντοπίζει φακέλους από imported .aep projects (το AE τους ονομάζει ακριβώς σαν το αρχείο, π.χ. "Client.aep")
         // και τους μετακινεί (άθικτους, με όλο το περιεχόμενό τους) μέσα σε έναν φάκελο "Projects".
-        function groupImportedProjectFolders() {
+        // Παραλείπει όσους βρίσκονται μέσα στον protected φάκελο ή μέσα σε άλλο imported project (nested import).
+        function groupImportedProjectFolders(protectedFolder) {
             var moved = 0;
             var folders = [];
             var candidates = [];
 
             for (var i = 1; i <= app.project.numItems; i++) {
                 var it = app.project.item(i);
-                if (it instanceof FolderItem && /\.aep$/i.test(it.name)) candidates.push(it);
+                if (!(it instanceof FolderItem) || !/\.aep$/i.test(it.name)) continue;
+                if (protectedFolder && isInsideFolder(it, protectedFolder)) continue;
+                if (hasAepAncestor(it)) continue;
+                candidates.push(it);
             }
 
             if (candidates.length === 0) return { moved: moved, folders: folders };
@@ -314,6 +394,55 @@
                 }
             }
             return map;
+        }
+
+        // Από κάθε ομάδα duplicates κρατά ένα αντίγραφο στη θέση του (αυτό που χρησιμοποιείται στα
+        // περισσότερα comps) και επιστρέφει τα υπόλοιπα ως id -> true. Έτσι ο φάκελος "Duplicate Footage"
+        // μαζεύει μόνο τα περιττά, και το κύριο αρχείο μένει στον σωστό φάκελο (Video, Images, κ.λπ.).
+        function buildDuplicateExtras(dupMap) {
+            var extras = {};
+            for (var key in dupMap) {
+                if (!dupMap.hasOwnProperty(key)) continue;
+                var grp = dupMap[key];
+                if (grp.length < 2) continue;
+
+                var keeper = grp[0];
+                for (var g = 1; g < grp.length; g++) {
+                    if (grp[g].usedIn.length > keeper.usedIn.length) keeper = grp[g];
+                }
+                for (var h = 0; h < grp.length; h++) {
+                    if (grp[h] !== keeper) extras[grp[h].id] = true;
+                }
+            }
+            return extras;
+        }
+
+        // Αφαιρεί φακέλους που είχαν περιεχόμενο πριν το Organize και άδειασαν εξαιτίας του.
+        // Δεν αγγίζει φακέλους κατηγοριών, τον protected φάκελο, ή ό,τι βρίσκεται σε excluded φακέλους.
+        function removeEmptiedFolders(nonEmptyBefore, excludedFolders) {
+            var removed = 0;
+            var changed = true;
+            while (changed) {
+                changed = false;
+                var toRemove = [];
+                for (var i = 1; i <= app.project.numItems; i++) {
+                    var f = app.project.item(i);
+                    if (!(f instanceof FolderItem) || f.numItems > 0 || !nonEmptyBefore[f.id]) continue;
+                    // Οι βασικοί φάκελοι (Create Folder Structure) μένουν ακόμα κι άδειοι·
+                    // οι "status" φάκελοι (Duplicate / Unused / Missing) σβήνονται όταν δεν έχουν πια τίποτα.
+                    if (f.parentFolder === app.project.rootFolder && isStarterFolder(categoryBaseOf(f.name))) continue;
+                    var isExcluded = false;
+                    for (var e = 0; e < excludedFolders.length; e++) {
+                        if (f === excludedFolders[e] || isInsideFolder(f, excludedFolders[e])) { isExcluded = true; break; }
+                    }
+                    if (isExcluded) continue;
+                    toRemove.push(f);
+                }
+                for (var r = 0; r < toRemove.length; r++) {
+                    try { toRemove[r].remove(); removed++; changed = true; } catch (eRm) {}
+                }
+            }
+            return removed;
         }
 
         function stripNumberPrefix(name) {
@@ -361,8 +490,17 @@
             "Projects"
         ];
 
+        function isStarterFolder(baseName) {
+            if (!baseName) return false;
+            for (var s = 0; s < STARTER_FOLDERS.length; s++) {
+                if (STARTER_FOLDERS[s] === baseName) return true;
+            }
+            return false;
+        }
+
         // --- Create Folder Structure (για νέο project) ---
         btnCreateStructure.onClick = function () {
+            saveAllSettings();
             app.beginUndoGroup("Create Material Folder Structure");
             folderCache = {};
             var created = 0;
@@ -392,12 +530,20 @@
 
         // --- Organize Materials ---
         btnOrganize.onClick = function () {
+            saveAllSettings();
             app.beginUndoGroup("Organize Project Materials");
             folderCache = {};
 
-            var moved = 0, renamed = 0, labeled = 0, skipped = 0, dissolved = 0, projectsGrouped = 0, finalCompsRouted = 0;
+            var moved = 0, renamed = 0, labeled = 0, skipped = 0, dissolved = 0, projectsGrouped = 0, finalCompsRouted = 0, emptyRemoved = 0;
 
             try {
+                // Snapshot: ποιοι φάκελοι είχαν περιεχόμενο πριν (για να σβήσουμε μόνο όσους αδειάσουμε εμείς)
+                var nonEmptyBefore = {};
+                for (var ne = 1; ne <= app.project.numItems; ne++) {
+                    var nf = app.project.item(ne);
+                    if (nf instanceof FolderItem && nf.numItems > 0) nonEmptyBefore[nf.id] = true;
+                }
+
                 var protectedFolder = chkProtectFolder.value ? findExistingFolderByName(txtProtectFolder.text) : null;
 
                 // Αν είναι ενεργό το auto-routing, φτιάξε (ή βρες) τον protected φάκελο τώρα,
@@ -414,19 +560,20 @@
                     }
                 }
 
-                if (chkDissolveLayers.value) dissolved = dissolveImportLayerFolders();
-
                 var excludedFolders = [];
                 if (protectedFolder) excludedFolders.push(protectedFolder);
                 if (chkGroupProjects.value) {
-                    var projectGroupResult = groupImportedProjectFolders();
+                    var projectGroupResult = groupImportedProjectFolders(protectedFolder);
                     projectsGrouped = projectGroupResult.moved;
                     for (var pf = 0; pf < projectGroupResult.folders.length; pf++) {
                         excludedFolders.push(projectGroupResult.folders[pf]);
                     }
                 }
 
-                var dupMap = buildDuplicateMap();
+                // Μετά το grouping, ώστε να μην διαλυθούν φάκελοι μέσα σε protected/imported projects
+                if (chkDissolveLayers.value) dissolved = dissolveImportLayerFolders(excludedFolders);
+
+                var dupExtras = chkDuplicates.value ? buildDuplicateExtras(buildDuplicateMap()) : {};
                 var total = app.project.numItems;
                 var targets = [];
                 var byCategory = {};
@@ -449,7 +596,7 @@
                         continue;
                     }
 
-                    var category = categorizeFull(item, dupMap, chkMissing.value, chkDuplicates.value, chkUnused.value, chkDesignFiles.value, routeFinalComps);
+                    var category = categorizeFull(item, dupExtras, chkMissing.value, chkDuplicates.value, chkUnused.value, chkDesignFiles.value, routeFinalComps);
                     if (!category) { skipped++; continue; }
 
                     targets.push({ item: item, category: category });
@@ -457,10 +604,12 @@
                     byCategory[category].push(item);
                 }
 
-                // Αρίθμηση ονομάτων εντός κάθε κατηγορίας (αλφαβητικά, με βάση το "καθαρό" όνομα)
+                // Αρίθμηση ονομάτων εντός κάθε κατηγορίας (αλφαβητικά, με βάση το "καθαρό" όνομα).
+                // Τα comps εξαιρούνται: μετονομασία σπάει expressions τύπου comp("Name").
                 if (chkRenameItems.value) {
                     for (var cat in byCategory) {
                         if (!byCategory.hasOwnProperty(cat)) continue;
+                        if (cat === "Compositions" || cat === FINAL_COMPS_CATEGORY) continue;
                         var group = byCategory[cat];
                         group.sort(function (a, b) {
                             var an = stripNumberPrefix(a.name).toLowerCase();
@@ -485,7 +634,9 @@
                     var isFinalComp = (t.category === FINAL_COMPS_CATEGORY);
                     var folder = isFinalComp ? finalCompsFolder : getOrCreateFolder(t.category);
 
-                    if (t.item.parentFolder !== folder) {
+                    // Αν το item είναι ήδη μέσα στον σωστό φάκελο (ακόμα και σε δικό σου υποφάκελο,
+                    // π.χ. "01_Compositions/Precomps"), μένει εκεί.
+                    if (!isInsideFolder(t.item, folder)) {
                         t.item.parentFolder = folder;
                         moved++;
                         if (isFinalComp) finalCompsRouted++;
@@ -499,9 +650,12 @@
                     }
                 }
 
+                if (chkRemoveEmpty.value) emptyRemoved = removeEmptiedFolders(nonEmptyBefore, excludedFolders);
+
                 statusText.text = "Done. Moved: " + moved + "  |  Renamed: " + renamed + "  |  Labeled: " + labeled +
                     "  |  Left as is: " + skipped + "  |  Import folders dissolved: " + dissolved +
-                    "  |  Projects grouped: " + projectsGrouped + "  |  Final comps routed: " + finalCompsRouted;
+                    "  |  Projects grouped: " + projectsGrouped + "  |  Final comps routed: " + finalCompsRouted +
+                    "  |  Empty folders removed: " + emptyRemoved;
             } catch (err) {
                 alert("Σφάλμα κατά την οργάνωση: " + err.toString());
             } finally {
@@ -513,6 +667,7 @@
         btnReport.onClick = function () {
             try {
                 var dupMap = buildDuplicateMap();
+                var dupExtras = buildDuplicateExtras(dupMap);
                 var counts = {};
                 for (var f = 0; f < FOLDER_ORDER.length; f++) counts[FOLDER_ORDER[f]] = 0;
 
@@ -523,7 +678,7 @@
                     if (item instanceof FolderItem) { folderCount++; continue; }
 
                     totalItems++;
-                    var category = categorizeFull(item, dupMap, true, true, true, true, true);
+                    var category = categorizeFull(item, dupExtras, true, true, true, true, true);
                     if (category) counts[category] = (counts[category] || 0) + 1;
 
                     if (item instanceof FootageItem && item.file) {
@@ -552,7 +707,8 @@
                 lines.push("Final/top-level comps (not used in any other comp): " + (counts[FINAL_COMPS_CATEGORY] || 0));
                 lines.push("");
                 lines.push("--- Duplicates ---");
-                lines.push("Duplicate source files: " + dupGroups + " group(s), " + dupItems + " item(s) total");
+                lines.push("Duplicate source files: " + dupGroups + " group(s), " + dupItems + " item(s) total, " +
+                    (dupItems - dupGroups) + " extra cop(ies) removable");
 
                 showReportWindow("Project Report", lines.join("\n"));
             } catch (err) {
