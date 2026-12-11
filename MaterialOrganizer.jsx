@@ -1,6 +1,7 @@
+// MaterialOrganizer v1.1 · After Effects · Panos Lambrakis · panlamb.github.io/portfolio/tools/
 {
     function buildMaterialOrganizerUI(thisObj) {
-        var win = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Material Organizer", undefined, {resizeable: true});
+        var win = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Material Organizer v1.1", undefined, {resizeable: true});
         win.orientation = "column";
         win.alignChildren = ["fill", "top"];
         win.spacing = 8;
@@ -107,6 +108,12 @@
             "Projects"
         ];
 
+        // Σύγκριση items με id (όχι ===): το AE μπορεί να δώσει διαφορετικό JS object για το ίδιο item
+        function sameItem(a, b) {
+            if (!a || !b) return false;
+            return a.id === b.id;
+        }
+
         function categoryIndex(baseName) {
             for (var i = 0; i < FOLDER_ORDER.length; i++) {
                 if (FOLDER_ORDER[i] === baseName) return i + 1;
@@ -163,7 +170,7 @@
             }
 
             for (var o = 0; o < matches.length; o++) {
-                if (matches[o] === target) continue;
+                if (sameItem(matches[o], target)) continue;
                 moveFolderContents(matches[o], target);
                 try { matches[o].remove(); } catch (eMerge) {}
             }
@@ -276,8 +283,8 @@
         function isInsideFolder(item, folder) {
             var p = item.parentFolder;
             while (p) {
-                if (p === folder) return true;
-                if (p === app.project.rootFolder) break;
+                if (sameItem(p, folder)) return true;
+                if (sameItem(p, app.project.rootFolder)) break;
                 p = p.parentFolder;
             }
             return false;
@@ -334,7 +341,7 @@
 
         function hasAepAncestor(item) {
             var p = item.parentFolder;
-            while (p && p !== app.project.rootFolder) {
+            while (p && !sameItem(p, app.project.rootFolder)) {
                 if (/\.aep$/i.test(p.name)) return true;
                 p = p.parentFolder;
             }
@@ -362,7 +369,7 @@
             var projectsFolder = getOrCreateFolder("Projects");
             for (var c = 0; c < candidates.length; c++) {
                 var folder = candidates[c];
-                if (folder !== projectsFolder && folder.parentFolder !== projectsFolder) {
+                if (!sameItem(folder, projectsFolder) && !sameItem(folder.parentFolder, projectsFolder)) {
                     folder.parentFolder = projectsFolder;
                     moved++;
                 }
@@ -411,7 +418,7 @@
                     if (grp[g].usedIn.length > keeper.usedIn.length) keeper = grp[g];
                 }
                 for (var h = 0; h < grp.length; h++) {
-                    if (grp[h] !== keeper) extras[grp[h].id] = true;
+                    if (!sameItem(grp[h], keeper)) extras[grp[h].id] = true;
                 }
             }
             return extras;
@@ -430,10 +437,10 @@
                     if (!(f instanceof FolderItem) || f.numItems > 0 || !nonEmptyBefore[f.id]) continue;
                     // Οι βασικοί φάκελοι (Create Folder Structure) μένουν ακόμα κι άδειοι·
                     // οι "status" φάκελοι (Duplicate / Unused / Missing) σβήνονται όταν δεν έχουν πια τίποτα.
-                    if (f.parentFolder === app.project.rootFolder && isStarterFolder(categoryBaseOf(f.name))) continue;
+                    if (sameItem(f.parentFolder, app.project.rootFolder) && isStarterFolder(categoryBaseOf(f.name))) continue;
                     var isExcluded = false;
                     for (var e = 0; e < excludedFolders.length; e++) {
-                        if (f === excludedFolders[e] || isInsideFolder(f, excludedFolders[e])) { isExcluded = true; break; }
+                        if (sameItem(f, excludedFolders[e]) || isInsideFolder(f, excludedFolders[e])) { isExcluded = true; break; }
                     }
                     if (isExcluded) continue;
                     toRemove.push(f);
@@ -591,7 +598,7 @@
                         continue;
                     }
 
-                    if (!chkFlatten.value && item.parentFolder !== app.project.rootFolder) {
+                    if (!chkFlatten.value && !sameItem(item.parentFolder, app.project.rootFolder)) {
                         skipped++;
                         continue;
                     }
