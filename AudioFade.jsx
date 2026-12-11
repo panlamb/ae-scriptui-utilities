@@ -1,12 +1,13 @@
 {
-    // Audio Fade Out
-    // Φτιάχνει fade out στο Audio Levels του/των επιλεγμένου/ων audio layer(s),
-    // ώστε να τελειώνει ακριβώς στο τέλος του comp (ή στο out point του layer,
-    // αν το layer τελειώνει νωρίτερα). Η καμπύλη υπολογίζεται σε amplitude και
-    // μετατρέπεται σε dB με πυκνά linear keyframes, για ομαλό, μουσικό fade.
+    // Audio Fade
+    // Φτιάχνει fade in / fade out στο Audio Levels του/των επιλεγμένου/ων audio layer(s).
+    // Fade In: ξεκινάει από σιωπή στο πρώτο frame του comp (ή στο in point του layer,
+    // αν ξεκινάει αργότερα). Fade Out: τελειώνει σε σιωπή στο τελευταίο frame του comp
+    // (ή στο out point του layer, αν τελειώνει νωρίτερα). Η καμπύλη υπολογίζεται σε
+    // amplitude και μετατρέπεται σε dB με πυκνά linear keyframes, για ομαλό, μουσικό fade.
 
     function buildAudioFadeUI(thisObj) {
-        var win = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Audio Fade Out", undefined, {resizeable: true});
+        var win = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Audio Fade", undefined, {resizeable: true});
         win.orientation = "column";
         win.alignChildren = ["fill", "top"];
         win.spacing = 8;
@@ -53,13 +54,20 @@
         pnlOpts.alignChildren = ["left", "top"];
         pnlOpts.spacing = 4;
         pnlOpts.margins = 8;
-        var chkWorkArea = pnlOpts.add("checkbox", undefined, "End at work area end (not comp end)");
+        var chkWorkArea = pnlOpts.add("checkbox", undefined, "Use work area start/end (not comp start/end)");
         chkWorkArea.value = false;
         var chkClear = pnlOpts.add("checkbox", undefined, "Replace existing keys inside fade range");
         chkClear.value = true;
 
-        var btnApply = win.add("button", undefined, "Apply Fade Out");
-        btnApply.preferredSize.height = 30;
+        var rowApply = win.add("group");
+        rowApply.orientation = "row";
+        rowApply.alignChildren = ["fill", "center"];
+        rowApply.spacing = 4;
+        var btnIn  = rowApply.add("button", undefined, "Fade In");
+        var btnOut = rowApply.add("button", undefined, "Fade Out");
+        btnIn.preferredSize.height = btnOut.preferredSize.height = 30;
+        var btnBoth = win.add("button", undefined, "Fade In + Out");
+        btnBoth.preferredSize.height = 26;
 
         var statusText = win.add("statictext", undefined, "", {multiline: true});
         statusText.preferredSize.height = 34;
@@ -104,72 +112,92 @@
 
         function frameSnap(t, fd) { return Math.round(t / fd) * fd; }
 
-        function applyFade(comp, layer, duration, curve) {
+        // Χρόνοι δειγμάτων από t0 έως t1 (frame-snapped, το πολύ 1 key ανά frame)
+        function sampleTimes(t0, t1, fd, curve) {
+            if (curve === "lineardb") return [t0, t1];
+            var span = t1 - t0;
+            var totalFrames = Math.round(span / fd);
+            var n = Math.min(totalFrames, Math.max(MIN_SAMPLES, Math.ceil(span * SAMPLES_PER_SEC)));
+            var times = [];
+            for (var i = 0; i <= n; i++) {
+                var t = frameSnap(t0 + span * (i / n), fd);
+                if (times.length === 0 || t > times[times.length - 1] + fd / 2) times.push(t);
+            }
+            if (times[times.length - 1] < t1 - fd / 2) times.push(t1);
+            return times;
+        }
+
+        // dir = "in" | "out"
+        function applyFade(comp, layer, duration, curve, dir) {
             var levels = getAudioLevels(layer);
             if (!levels) return "skip";
 
             var fd = comp.frameDuration;
-            var compEnd = chkWorkArea.value ? (comp.workAreaStart + comp.workAreaDuration) : comp.duration;
-            var fadeEnd = Math.min(compEnd, layer.outPoint);
-            fadeEnd = frameSnap(fadeEnd, fd);
-            // Το τελευταίο ορατό frame είναι fadeEnd - fd: εκεί πρέπει να είναι ήδη σιωπή
-            var lastFrame = fadeEnd - fd;
-            var fadeStart = frameSnap(Math.max(layer.inPoint, lastFrame - duration), fd);
-            if (lastFrame - fadeStart < fd) return "short";
+            var useWA = chkWorkArea.value;
+            var rangeStart = useWA ? comp.workAreaStart : 0;
+            var rangeEnd = useWA ? (comp.workAreaStart + comp.workAreaDuration) : comp.duration;
 
-            // Βασική στάθμη = ό,τι παίζει ήδη στην αρχή του fade (σέβεται υπάρχοντα keys)
-            var base = levels.valueAtTime(fadeStart, false);
-            var baseL = base[0], baseR = base[1];
+            // Πρώτο και τελευταίο ηχητικό frame του layer μέσα στο comp
+            var firstFrame = frameSnap(Math.max(layer.inPoint, rangeStart), fd);
+            var lastFrame = frameSnap(Math.min(layer.outPoint, rangeEnd), fd) - fd;
 
-            // Καθάρισμα keys μέσα στο εύρος του fade και μετά από αυτό
+            var t0, t1, refT;
+            if (dir === "in") {
+                t0 = firstFrame;
+                t1 = frameSnap(Math.min(firstFrame + duration, lastFrame), fd);
+                refT = t1;   // στάθμη-στόχος = ό,τι παίζει στο τέλος του fade in
+            } else {
+                t1 = lastFrame;
+                t0 = frameSnap(Math.max(firstFrame, lastFrame - duration), fd);
+                refT = t0;   // στάθμη-αφετηρία = ό,τι παίζει στην αρχή του fade out
+            }
+            if (t1 - t0 < fd) return "short";
+
+            // Η στάθμη αναφοράς διαβάζεται ΠΡΙΝ σβηστούν keys (σέβεται υπάρχοντα keys)
+            var ref = levels.valueAtTime(refT, false);
+            var refL = ref[0], refR = ref[1];
+
+            // Καθάρισμα keys: fade in -> ό,τι υπάρχει έως το τέλος του fade,
+            // fade out -> ό,τι υπάρχει από την αρχή του fade και μετά
             if (chkClear.value) {
                 for (var k = levels.numKeys; k >= 1; k--) {
                     var kt = levels.keyTime(k);
-                    if (kt >= fadeStart - fd / 2) levels.removeKey(k);
+                    if (dir === "in" ? (kt <= t1 + fd / 2) : (kt >= t0 - fd / 2)) levels.removeKey(k);
                 }
             }
 
-            // Δείγματα
-            var times = [];
-            if (curve === "lineardb") {
-                times = [fadeStart, lastFrame];
-            } else {
-                var span = lastFrame - fadeStart;
-                var n = Math.max(MIN_SAMPLES, Math.ceil(span * SAMPLES_PER_SEC));
-                var totalFrames = Math.round(span / fd);
-                if (n > totalFrames) n = totalFrames; // όχι πάνω από 1 key ανά frame
-                for (var i = 0; i <= n; i++) {
-                    var t = frameSnap(fadeStart + span * (i / n), fd);
-                    if (times.length === 0 || t > times[times.length - 1] + fd / 2) times.push(t);
-                }
-                if (times[times.length - 1] < lastFrame - fd / 2) times.push(lastFrame);
-            }
-
-            var spanT = times[times.length - 1] - times[0];
+            var times = sampleTimes(t0, t1, fd, curve);
+            var spanT = t1 - t0;
             for (var s = 0; s < times.length; s++) {
-                var x = (times[s] - times[0]) / spanT;
+                var p = (times[s] - t0) / spanT;          // 0..1 στον χρόνο
+                var x = (dir === "in") ? (1 - p) : p;     // 0 = πλήρης στάθμη, 1 = σιωπή
                 var dL, dR;
-                if (curve === "lineardb") {
-                    dL = baseL + x * (FLOOR_DB - baseL);
-                    dR = baseR + x * (FLOOR_DB - baseR);
+                if (x >= 1) {
+                    dL = dR = FLOOR_DB;
+                } else if (curve === "lineardb") {
+                    dL = refL + x * (FLOOR_DB - refL);
+                    dR = refR + x * (FLOOR_DB - refR);
                 } else {
                     var dbOff = gainToDb(gainAt(x, curve));
-                    dL = (x >= 1) ? FLOOR_DB : Math.max(FLOOR_DB, baseL + dbOff);
-                    dR = (x >= 1) ? FLOOR_DB : Math.max(FLOOR_DB, baseR + dbOff);
+                    dL = Math.max(FLOOR_DB, refL + dbOff);
+                    dR = Math.max(FLOOR_DB, refR + dbOff);
                 }
                 levels.setValueAtTime(times[s], [dL, dR]);
             }
 
-            // Linear interpolation σε όλα τα keys του fade (η καμπύλη είναι ήδη στα δείγματα)
+            // Linear interpolation στα keys του fade (η καμπύλη είναι ήδη στα δείγματα)
             for (var j = 1; j <= levels.numKeys; j++) {
-                if (levels.keyTime(j) >= fadeStart - fd / 2) {
+                var jt = levels.keyTime(j);
+                if (jt >= t0 - fd / 2 && jt <= t1 + fd / 2) {
                     levels.setInterpolationTypeAtKey(j, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
                 }
             }
             return "ok";
         }
 
-        function run(duration) {
+        // dirs = ["in"], ["out"] ή ["in", "out"]
+        function run(dirs) {
+            var duration = parseFloat(txtDur.text.replace(",", "."));
             var comp = app.project.activeItem;
             if (!(comp && comp instanceof CompItem)) {
                 alert("Ανοίξτε ένα comp και επιλέξτε audio layer.");
@@ -190,13 +218,18 @@
             else if (rbPower.value) curve = "power";
             else if (rbLinear.value) curve = "lineardb";
 
+            var label = (dirs.length === 2) ? "Fade In + Out" : (dirs[0] === "in" ? "Fade In" : "Fade Out");
             var done = 0, skipped = 0, tooShort = 0;
-            app.beginUndoGroup("Audio Fade Out");
+            app.beginUndoGroup("Audio " + label);
             try {
                 for (var i = 0; i < layers.length; i++) {
-                    var r = applyFade(comp, layers[i], duration, curve);
-                    if (r === "ok") done++;
-                    else if (r === "short") tooShort++;
+                    var res = "ok";
+                    for (var d = 0; d < dirs.length; d++) {
+                        var r = applyFade(comp, layers[i], duration, curve, dirs[d]);
+                        if (r !== "ok") res = r;
+                    }
+                    if (res === "ok") done++;
+                    else if (res === "short") tooShort++;
                     else skipped++;
                 }
             } catch (err) {
@@ -205,18 +238,20 @@
                 app.endUndoGroup();
             }
 
-            var msg = "Faded: " + done + " layer(s), " + duration + "s.";
+            var msg = label + ": " + done + " layer(s), " + duration + "s.";
             if (skipped) msg += "  No audio: " + skipped + ".";
             if (tooShort) msg += "  Too short: " + tooShort + ".";
             statusText.text = msg;
         }
 
-        function setAndRun(sec) { txtDur.text = String(sec); run(sec); }
-        btn1.onClick = function () { setAndRun(1); };
-        btn2.onClick = function () { setAndRun(2); };
-        btn3.onClick = function () { setAndRun(3); };
-        btn5.onClick = function () { setAndRun(5); };
-        btnApply.onClick = function () { run(parseFloat(txtDur.text.replace(",", "."))); };
+        // Τα preset κουμπιά ορίζουν μόνο τη διάρκεια
+        btn1.onClick = function () { txtDur.text = "1"; };
+        btn2.onClick = function () { txtDur.text = "2"; };
+        btn3.onClick = function () { txtDur.text = "3"; };
+        btn5.onClick = function () { txtDur.text = "5"; };
+        btnIn.onClick   = function () { run(["in"]); };
+        btnOut.onClick  = function () { run(["out"]); };
+        btnBoth.onClick = function () { run(["in", "out"]); };
 
         win.onResizing = win.onResize = function () { this.layout.resize(); };
         win.layout.layout(true);
