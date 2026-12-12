@@ -1,0 +1,159 @@
+AI → AE PREP · GUIDE
+Illustrator script by Panos Lambrakis · panlamb.github.io/portfolio/tools/
+==========================================================================
+
+
+WHAT IT SOLVES
+--------------
+A storyboard from an art director often arrives with everything on one layer. Import it into
+After Effects and you get one flat layer: drag the moon and the whole poster moves.
+
+AI_to_AE_Prep fixes the file before you import it. For every artboard it saves a clean .ai where
+every object sits on its own layer, with a readable name, in the original stacking order.
+In After Effects each object is then its own layer, ready to animate.
+
+Your original storyboard is never changed: the script works on copies. (In "In the same file" mode it saves over the
+file you opened, and keeps a copy of it first.)
+
+
+INSTALL
+-------
+Run once:   Illustrator > File > Scripts > Other Script… > AI_to_AE_Prep.jsx
+Keep it:    copy AI_to_AE_Prep.jsx into
+            Windows: C:\Program Files\Adobe\Adobe Illustrator <version>\Presets\<language>\Scripts\
+            macOS:   /Applications/Adobe Illustrator <version>/Presets/<language>/Scripts/
+            restart Illustrator; it appears under File > Scripts.
+
+
+HOW TO USE
+----------
+Small storyboards (new files, one per artboard)
+1. Open the storyboard in Illustrator and save it.
+2. File > Scripts > AI_to_AE_Prep > Source: "The open file, NEW FILES".
+3. Check the options (defaults are fine for most files) and press OK.
+4. In After Effects: File > Import > the new .ai files, Import As: Composition – Retain Layer Sizes.
+
+Large storyboards (recommended): split by hand, then "In the same file"
+1. File > Save As… > Illustrator (.ai) > tick "Save each artboard to a separate file" (All). Illustrator saves one
+   file per artboard.
+2. Open the file of one artboard.
+3. File > Scripts > AI_to_AE_Prep > Source: "The open file, IN THE SAME FILE" (pre-selected when the file has one
+   artboard) > OK. The result is saved over that file and stays open. With "keep a copy" (on by default) the
+   original goes to a "_before AI2AE" folder next to it.
+4. Next file.
+Or: Source "All .ai files in a folder" processes every artboard file of a folder in one run, into an "AE" folder
+(it skips the full storyboard file Illustrator saves next to them).
+
+A progress window shows the artboard, the step and the time while the script works.
+
+
+THE DIALOG
+----------
+The dialog remembers your last choices (ticks, mask option, artboard option). The first time, the defaults below
+apply. Settings live in AI_to_AE_Prep_settings.txt in your user settings folder (Windows: %APPDATA%); delete it to
+reset. The output folder is not remembered: it depends on the file.
+
+Clean-up (all on, except outlines)
+- Convert to RGB.
+- Delete hidden items, guides, stray points, empty layers/groups.
+- Delete everything outside the artboard.
+- Break link to symbols.
+- Expand appearance / effects / brushes (not text).
+- Create outlines from text. Default: OFF, text stays live.
+
+Layers to split
+- A list of the file's layers, all selected. Selected layers: every object becomes its own layer (as always).
+  Layers NOT selected stay whole: one layer each, with its own name (one layer in After Effects). They are still
+  cleaned (outside the artboard, expand…), just not split. Ctrl+click to add or remove one, Shift+click for a run,
+  "All" / "None".
+
+Layers
+- Prefix each layer name with its original layer/group. Example: "Layer 1 / Logo / shape".
+- Blend modes: own layer, mode in the name, e.g. "glow [screen]".
+
+Clipping masks (for motion in AE)
+- Artboard-sized masks: removed (the comp already crops there). Default.
+  "Artboard-sized" also covers masks a little inside or outside the artboard (up to 1.5% per side, bleed) and
+  rectangles with extra points or rounded corners.
+- As above + every other mask becomes two layers, for a Track Matte in AE:
+      "M1 MATTE · window"                           the mask shape, white, right above
+      "M1 window · content → Alpha Matte: M1 MATTE" what was inside, as ONE layer
+  In Illustrator the white MATTE covers the content: that is expected. In After Effects set the content's Track
+  Matte to the MATTE layer (AE_Setup, out 24 Nov, does it for every pair in one click).
+  A mask that covers more than 80% of the artboard (e.g. a background photo cropped just above a footer) stays
+  whole: it is the picture's frame, not a window to animate.
+- No change: all clipping groups stay whole.
+- Artboard grows to the background that sticks out (for zoom out / pan). Default: off. See step 14.
+
+Output
+- Output folder. Default: a new folder "<file name>_AE" inside the original file's folder, always.
+- Open the new files in Illustrator when done. Default: on.
+- Write .text.json (for AE_Finish). Default: off. Not needed.
+
+
+WHAT HAPPENS TO EACH ARTBOARD
+-----------------------------
+1.  RGB document.
+2.  Raster effects at 300 ppi with a transparent background, so shadows and glows expand cleanly.
+3.  Hidden layers and objects, guides, one-point paths and empty text are deleted; everything is unlocked.
+4.  Symbols are broken.
+5.  Other artboards are removed.
+6.  Outside the artboard: anything with less than 2% of its area inside, or with its centre outside and
+    less than 15% inside, is deleted (this catches the neighbouring artboards' bleed).
+    Clipping groups count by their mask, not by the hidden artwork. Objects that cross the edge stay whole.
+7.  Text sitting at the top of a rectangular clipping group, not cut by the mask, moves just above the
+    group, so it gets its own layer and nothing changes on screen.
+8.  Clipping masks: handled as chosen above.
+9.  Groups with their own effect (e.g. a drop shadow on a group) are expanded first, then split:
+    the shadow gets its own layer, the content its own layers. The shadow is not lost.
+10. Expand appearance, one object at a time (not text, not placed images).
+11. One object = one top-level layer, in the original stacking order. Clipping groups and matte contents
+    stay whole. Group/layer opacity is multiplied into the object, so the picture does not change.
+12. Layer names: the object's name if it has one, otherwise "txt <first words>", "img <file>", "shape",
+    "compound", "clipgroup". Duplicates get numbers. [ ] in names become ( ).
+13. Blend modes: anything with a blend mode gets its own layer, keeps its mode in Illustrator and gets the
+    mode at the end of its name, e.g. "glow [screen]". After Effects does not read blend modes from
+    Illustrator objects, so set it in AE (AE_Setup does it for you).
+14. Artboard to the background (only when ticked): After Effects crops every layer at the artboard. The artboard
+    grows as far as anything sticks out, on each side as needed (not symmetric, no limit). The original frame stays
+    as guides (locked layer "frame · guides") and as a hidden layer
+    "FRAME 768x512 @0,200 · the frame: Composition Settings 768x512" (@x,y = where the frame starts in the new
+    artboard, in px). AE_Setup reads it and sets the comp to exactly that frame, keeping the overflow for zoom out.
+15. Saved as .ai with PDF compatibility (After Effects needs it to read the layers).
+    Name: <original>_01_<artboard name>.ai, or <original>_AE.ai for a single artboard.
+
+
+THE REPORT
+----------
+Per file: number of layers, blend modes, live text layers, masks removed or split, artboard growth, and what
+was deleted. Warnings for missing linked images, objects that could not be moved (layer "⚠ leftovers"),
+blend modes on both group and object, and layers that mix objects and sublayers.
+
+
+LIMITS
+------
+- An effect applied to a whole LAYER (targeting the layer's circle in the Layers panel) cannot be read by
+  any script and is lost. Drag the effect from the layer onto a group before running.
+- Outlined text cannot become text again.
+- Zoom-out room exists only if the artwork is bigger than the artboard. Ask for background images with 10–15% extra.
+- Windows limits paths (folders under 248, files under 260 characters). Deep OneDrive folders can hit it. The output
+  folder still goes next to the original: names get shorter instead, first the folder's (down to "AE"), then the
+  artboard's, then the file's; the _01, _02 number always stays. Only if even "AE" does not fit, the folder goes to
+  the Desktop. "Change…" picks any other folder.
+
+
+NEXT
+----
+AE_Setup (After Effects) finishes the job after import: blend modes from the [tags], track mattes from the
+M1/M2 pairs, anchor points to each object's centre, comp back to its frame. Released on
+panlamb.github.io/portfolio/tools/ · how the two work together: Prep_and_Setup_WORKFLOW.txt
+
+
+TERMS
+-----
+Free to use in personal and commercial projects. Provided as is, without warranty: keep a copy of your files.
+Please don't resell or re-upload the script; link to panlamb.github.io/portfolio/tools/ instead.
+Found a bug, or it does not work? Email panos.lambrakis@gmail.com with: the script and version, your
+After Effects / Illustrator version and Windows or Mac, what you did, what you expected, what happened, and
+screenshots (the error or the report, the Layers panel, the dialog settings).
+Questions or commissions: panos.lambrakis@gmail.com

@@ -1,0 +1,132 @@
+Change Text v2.1 · After Effects · change font and text properties on many text layers at once
+Panel by Panos Lambrakis · panlamb.github.io/portfolio/tools/
+==========================================================================
+
+
+WHAT IT SOLVES
+--------------
+The client changes the typeface. Or the brand colour, or the tracking. Your project has dozens of text layers in
+several comps, some with keyframed text, some locked, some inside precomps.
+
+Change Text applies the change to all of them in one go. It changes ONLY the properties you tick: everything else
+stays as it is on each layer.
+
+
+INSTALL
+-------
+Run once:   After Effects > File > Scripts > Run Script File… > ChangeText.jsx
+            A floating window opens and stays open while you work.
+Dockable:   copy ChangeText.jsx into the ScriptUI Panels folder:
+            Windows: C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\
+            macOS:   /Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/
+            Restart After Effects, then open it from the bottom of the Window menu.
+If After Effects blocks the script: Preferences > Scripting & Expressions > tick
+"Allow Scripts to Write Files and Access Network".
+
+
+HOW TO USE
+----------
+New typeface for a whole comp
+1. Open the comp.
+2. Choose "All text layers in the comp".
+3. Press "List…", search the font, double-click it. The Font row ticks itself.
+4. Press "Apply".
+
+Several comps at once
+1. Select the comps in the Project panel.
+2. Choose "All, in the comps selected in the Project".
+3. Tick what changes and press "Apply".
+
+Copy the style of one text onto others
+1. Select the text layer that has the style and press "Pick from selected". All fields fill in; no row gets ticked.
+2. Tick only what you want to carry over (for example Font and Fill colour).
+3. Select the target layers and press "Apply".
+
+
+THE PANEL
+---------
+Apply to
+- Selected text layers (default): in the comp open in the viewer.
+- All text layers in the comp.
+- All, in the comps selected in the Project.
+- "and inside precomps" (off): also goes into precomps, and into selected precomp layers.
+- "also on Source Text keyframes" (on): when the text changes over time, every keyframe gets the change.
+  Off: layers with Source Text keyframes are left untouched, and the report counts them.
+
+What changes (only ticked rows). Typing in a field ticks its row.
+- Font: PostScript name (for example Arial-BoldMT). "List…" shows every installed font with a search field
+  (After Effects 2024 or newer).
+- Size (px).
+- Fill colour: hex (for example #FFCC00) or "…" for the colour picker.
+- Stroke: None / With stroke, colour, width (default 2), "over fill".
+- Tracking (default 0).
+- Leading: a value, or "auto".
+- Alignment: left, centre, right, or one of the four justified options.
+- Scale H / V (%): default 100 / 100.
+- Baseline shift (default 0).
+- Caps: Normal / ALL CAPS / Small Caps (After Effects 2024 or newer).
+- Faux: Bold, Italic (After Effects 2024 or newer).
+
+Buttons
+- Pick from selected: fills the fields from the selected text layer. Your ticks do not change.
+- Untick all.
+- Apply.
+
+
+WHAT HAPPENS
+------------
+- The script collects the text layers of the chosen scope.
+- Locked layers are unlocked for the change and locked again.
+- Only the ticked properties are written, on the current value or on every Source Text keyframe.
+- Nothing is created, renamed or deleted, and nothing is saved to disk.
+- With more than 20 layers a progress bar shows.
+
+
+THE REPORT
+----------
+- "N text layers changed."
+- "N layers with Source Text keyframes were not changed": the keyframes box is off.
+- "Font '…' was not found in N layers": After Effects substituted another font.
+- "Not changed (this After Effects version does not allow it from a script)": the listed properties need a newer AE.
+- "Errors": layer name and the message After Effects gave.
+
+
+UNDO AND SAFETY
+---------------
+One Apply is one undo step (Ctrl+Z / Cmd+Z). If the font you typed is not installed, the script stops before
+changing anything.
+
+
+LIMITS
+------
+- Text with MIXED styles (one bold word, one red word): a property you apply becomes the same across the whole text.
+- Text driven by an expression keeps what the expression says.
+- Text inside shape layers or inside imported artwork is not a text layer and is not touched.
+- Caps and faux styles need After Effects 2024 or newer.
+
+
+TROUBLESHOOTING
+---------------
+- "Open a comp in the viewer." > click inside the comp or timeline, then press Apply again.
+- "Select text layers (or precomps with "and inside precomps" ticked)." > select layers, or change the scope.
+- "Select comps in the Project panel." > the third scope needs comps selected there.
+- "You have not ticked anything to change." > tick at least one row.
+- "Check: …" > the listed field has an invalid value (hex colours look like #FFCC00; sizes are above 0).
+- "Font '…' was not found. Nothing was changed." > use "List…" or "Pick from selected"; names are PostScript names.
+- "The font list needs After Effects 2024 or newer." > type the PostScript name, or use "Pick from selected".
+- The panel is not in the Window menu > the file is not in "ScriptUI Panels", or AE was not restarted.
+
+
+VERSION HISTORY
+---------------
+2.1  "Pick from selected" no longer ticks Stroke, Alignment or Caps by itself. A font that is not installed is now
+     refused before anything changes. With the keyframes box off, keyframed layers are skipped and counted instead of
+     raising an error. Progress bar on long runs.
+2.0  Dockable panel with a tick per property.
+
+
+TERMS
+-----
+Free to use in personal and commercial projects. Provided as is, without warranty: keep a copy of your files.
+Please don't resell or re-upload the script; link to panlamb.github.io/portfolio/tools/ instead.
+Questions or commissions: panos.lambrakis@gmail.com
