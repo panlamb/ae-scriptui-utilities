@@ -1,0 +1,135 @@
+AudioFade v1.0 · After Effects · fade audio in and out, timed exactly to the comp
+Panel by Panos Lambrakis · panlamb.github.io/portfolio/tools/
+==========================================================================
+
+
+WHAT IT SOLVES
+--------------
+The music runs longer than the comp, so the render ends on a hard cut. The fix by hand: open Audio Levels, find
+the last frame, set two keyframes, guess the values, then preview it again and again until it stops sounding
+abrupt. A straight line in dB rarely sounds right, and the end often stays audible.
+
+AudioFade does it in one click. The fade ends in silence on the last frame of the comp (or of the layer, if it
+ends earlier). It starts from the level the layer already plays, and it follows a curve that sounds natural.
+
+
+INSTALL
+-------
+Run once:   After Effects > File > Scripts > Run Script File… > AudioFade.jsx
+            A floating window opens and stays open while you work.
+Dockable:   copy AudioFade.jsx into the ScriptUI Panels folder:
+            Windows: C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\
+            macOS:   /Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/
+            Restart After Effects, then open it from the bottom of the Window menu.
+AudioFade does not write files, so the "Allow Scripts to Write Files and Access Network" preference is not needed.
+
+
+HOW TO USE
+----------
+Fade out the music at the end of the comp
+1. Open the comp and select the audio layer (or several).
+2. Press a duration button (1s, 2s, 3s, 5s) or type the seconds.
+3. Press "Fade Out".
+
+Fade in at the start
+1. Select the layer(s), set the duration.
+2. Press "Fade In".
+
+Both ends in one go
+1. Select the layer(s), set the duration.
+2. Press "Fade In + Out".
+
+Try another curve
+1. Pick a different curve.
+2. Press the same button again. The keyframes of the previous fade are replaced.
+
+
+THE PANEL
+---------
+Fade Duration
+- 1s / 2s / 3s / 5s: set the duration only. They do not apply a fade.
+- Seconds (default 2): any duration, for example 1.5 (a comma also works: 1,5).
+
+Curve (the fade in uses the mirror of the same curve)
+- Natural (Exponential) - music / VO (default): the loudness falls at an even rate to the ear, like the
+  Exponential Fade in Premiere Pro. Best for music and voice-over.
+- Smooth S-Curve - soft tail: gentle start, soft landing. Good for ambience and room tone.
+- Equal Power - holds, then drops: keeps the level up longer, then falls in the last part. Good when the music
+  must not empty out early.
+- Linear dB (2 keyframes): a straight line in dB, two keyframes. Easy to adjust by hand later.
+
+Level in dB at 0 / 25 / 50 / 75 / 100 % of a fade out, starting from 0 dB:
+  Natural       0 / -5   / -12 / -24 / silence
+  S-Curve       0 / -1.4 / -6  / -17 / silence
+  Equal Power   0 / -0.7 / -3  / -8  / silence
+
+Options
+- Use work area start/end (not comp start/end) (off): the fades follow the work area instead of the whole comp.
+- Replace existing keys inside fade range (on): removes the old Audio Levels keyframes where the fade goes, so
+  they do not fight the new ones. Turn it off to keep them.
+
+Buttons
+- Fade In · Fade Out · Fade In + Out.
+- The line under the buttons reports how many layers were faded, and how many were skipped.
+
+
+WHAT HAPPENS
+------------
+1. Finds the first and last audible frame of each selected layer inside the comp:
+   start = the later of the layer's in point and the comp start (or work area start)
+   end   = the earlier of the layer's out point and the comp end (or work area end)
+2. Reads the level the layer already plays: at the end of the fade in, or at the start of the fade out.
+   Existing Audio Levels keyframes are respected: the fade starts or lands on that level.
+3. With "Replace existing keys" on, removes Audio Levels keyframes in the fade range:
+   Fade In:  every keyframe up to the end of the fade.
+   Fade Out: every keyframe from the start of the fade onwards.
+4. Adds keyframes on Audio Levels, about 15 per second, snapped to frames, with linear interpolation. The curve
+   is in the keyframes themselves, so the fade sounds the same in preview and in the render.
+   Silence = -96 dB, on the first frame (fade in) or the last frame (fade out).
+Only Audio Levels changes. Nothing else on the layer is touched. Left and right channels keep their own offset.
+
+
+UNDO AND SAFETY
+---------------
+Each press is one undo step: Edit > Undo (Ctrl+Z / Cmd+Z) removes the whole fade.
+Keyframes removed by "Replace existing keys" come back with the same undo.
+
+
+LIMITS
+------
+- Works on Audio Levels only, not on effects such as Stereo Mixer.
+- Fades only at the start and end of the comp or work area, not in the middle of a timeline.
+- If the layer is shorter than the fade, the fade is shortened to fit.
+- Time-remapped or time-stretched layers are faded in comp time, which is what you hear.
+
+
+TROUBLESHOOTING
+---------------
+"Open a comp and select an audio layer."    The Composition panel is not active. Click inside the comp, select
+                                            the layer, press the button again.
+"Select at least one audio layer."          Nothing is selected in the timeline.
+"Invalid fade duration."                    The seconds field is empty, zero or not a number.
+"No audio: N" in the report                 Those layers have no audio (for example a video without a sound
+                                            track, or a precomp with no audio inside).
+"Too short: N" in the report                The layer is audible for only 1 frame in the comp (or work area).
+The end is still audible                    The comp is longer than the music, or the work area option is on.
+                                            The fade follows the comp end, not the end of the music file.
+The fade sounds like it empties too early   Use Equal Power, or a longer duration.
+The fade sounds abrupt                      Use Smooth S-Curve.
+My ducking keyframes disappeared            "Replace existing keys" was on and they were inside the fade range.
+                                            Undo, turn the option off, press again.
+
+
+VERSION HISTORY
+---------------
+1.0  Fade In, Fade Out and Fade In + Out, four curves, work area option, replace-keys option.
+
+
+TERMS
+-----
+Free to use in personal and commercial projects. Provided as is, without warranty: keep a copy of your files.
+Please don't resell or re-upload the script; link to panlamb.github.io/portfolio/tools/ instead.
+Found a bug, or it does not work? Email panos.lambrakis@gmail.com with: the script and version, your
+After Effects version and Windows or Mac, what you did, what you expected, what happened, and
+screenshots (the error or the report, the Timeline panel, the panel settings).
+Questions or commissions: panos.lambrakis@gmail.com
