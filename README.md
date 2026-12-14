@@ -106,6 +106,17 @@ Existing level keyframes are respected. Set the duration with the 1s / 2s / 3s /
 
 The curves are built from frame-snapped linear keyframes (about 15 per second), so the fade sounds the same in preview and in the render.
 
+#### PrecompKit (`PrecompKit.jsx`) · v2.3
+Guide: [`guides/PrecompKit_GUIDE.txt`](guides/PrecompKit_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#precompkit)
+
+![PrecompKit](images/precompkit.jpg)
+
+Tidies heavy comps by precomposing related layers without changing the picture. Two tabs:
+* **Auto Group** — **Find** suggests groups (your selection, Illustrator groups, parent + children, same name, same timing, label colour, close together) and changes nothing. Groups that could change the picture are refused with the reason written out (locked, adjustment, cameras and lights, expressions that would read another layer inside a precomp, a visible layer in between…). Tick what you want and press **Make**.
+* **Precompose** — the selected layers become one precomp.
+
+Parents, children and track mattes always stay together; blending modes keep working (Collapse Transformations on the new layer); all-3D groups keep the comp's camera and lights. Options: crop to the content with a margin, keep top nulls in the main comp (a linked copy drives the layers inside), bake expressions to keyframes first. Every Make is one Undo; Find runs in short steps, so After Effects stays responsive on large comps.
+
 ---
 
 ### Installation

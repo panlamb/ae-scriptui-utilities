@@ -1,0 +1,267 @@
+PrecompKit v2.3 · After Effects 2024+ panel · turns related layers into precomps without changing the picture
+
+
+WHAT IT SOLVES
+--------------
+A heavy comp (a storyboard from Illustrator, a long scene) can hold hundreds of layers. The timeline becomes
+too long to work in, and precomposing by hand is slow and risky: a parent left outside, a layer that jumps,
+a precomp the size of the whole frame.
+PrecompKit does two things:
+1. Precompose: your selected layers become one precomp, cut to the size of what they show. Nothing moves.
+2. Auto Group: reads the open comp, suggests which layers belong together, refuses the groups that could
+   change the picture (and says why), and makes the ones you tick in one go.
+
+
+INSTALL
+-------
+1. Copy PrecompKit.jsx to the ScriptUI Panels folder:
+   Windows: C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\
+   Mac:     /Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/
+2. Restart After Effects.
+3. Open it: Window > PrecompKit.jsx. Dock it like any panel. Give it some height (about 450 px) so the
+   Auto Group list fits.
+4. For the log file: Edit > Preferences > Scripting & Expressions (Mac: After Effects > Settings > Scripting &
+   Expressions) > tick "Allow Scripts to Write Files and Access Network". Without it the panel still works,
+   but no log is written.
+
+
+HOW TO USE
+----------
+A. Precompose a few layers
+   1. Open the comp and select the layers.
+   2. Tab "Precompose": type a name (or leave it empty), keep "Crop to content" ticked.
+   3. Press "Precompose selected". If something could change the picture, a question lists the reasons
+      first; press No to stop without changes.
+
+B. Tidy a whole comp
+   1. Open the comp (click in its timeline). Optional: select layers you want as one group.
+   2. Tab "Auto Group": press "Find". A small progress window shows the reading; Stop or Esc stops it.
+   3. Read the list. Double-click a line to tick or untick it. Click a line to see its layers, or why it is
+      refused, in the box below the list.
+   4. Optional: tick "Crop to content" (margin 40 px).
+   5. Press "Make". One Ctrl+Z (Cmd+Z) undoes everything Make did.
+   Test first on a small comp (10-20 layers), then on a heavy one.
+
+
+THE PANEL
+---------
+Tab Precompose
+- Name: name of the new precomp. Empty = the name of the top selected layer. If a comp with that name
+  already exists, " 2", " 3"... is added.
+- Crop to content (on): the precomp is cut to the area its layers cover, plus the margin. The precomp
+  layer is placed so that every pixel stays where it was.
+- Margin (40 px): extra space around the content, inside the frame. Raise it for glows or thick motion blur.
+- Keep nulls in the main comp (on): see "Nulls" under WHAT HAPPENS.
+- Bake expressions to keyframes first (off): as in the Auto Group tab, for the selected layers.
+- Precompose selected: does it. Parents, children and track mattes of the selected layers are added
+  automatically, so nothing loses its link.
+- The box below: what was made, how many layers were added, any warnings.
+
+Tab Auto Group
+- Find: reads the active comp. Changes nothing in the project. Runs in short steps so After Effects
+  stays responsive; Stop or Esc in the progress window stops it.
+- The count next to Find: groups found · ticked · refused.
+- The list (one line per group):  mark  name  (N layers) · why they belong together
+  · refused: the first reason (+N more)
+    ✓  = will be made          (empty) = not ticked          — = refused, cannot be made
+- The box below the list (it takes all the height the list does not need: make the panel taller and the
+  box grows, so long lists of reasons need no scrolling): every reason a group is refused (up to 8; all of them in the log), then its
+  layers. After Find the first line is selected, so the box is filled at once.
+- Crop to content (off) / Margin (40 px): as in the Precompose tab, for every group Make builds.
+- Keep nulls in the main comp (on): as in the Precompose tab.
+- Bake expressions to keyframes first (off): when on, the list updates at once: groups refused only because
+  of an expression (thisComp, index) become ticked, and wiggle / random warnings go away, because Make first
+  turns those expressions into keyframes (see WHAT HAPPENS). The line says "bakes N expressions".
+- Make: precomposes every ticked group. Enabled only when at least one line is ticked.
+- If the panel is too small to draw the list, the list opens in its own window ("Auto Group list").
+  Ticking works there the same way; Make stays in the panel.
+
+How Find chooses groups (in this order; each layer goes into one group only, the first that takes it):
+  1. your selection when you pressed Find
+  2. Illustrator names with "/" (as AI_to_AE_Prep writes them: "Layer 1 / Logo / shape"), deepest level first
+  3. a parent with all its children
+  4. the same name with a different number ("dot 1", "dot 2", "dot copy"); After Effects' default names
+     such as "Shape Layer 3" or "Black Solid 2" are ignored
+  5. the same in and out point (layers that run the whole comp are ignored)
+  6. the same label colour, when it is not the usual colour for that kind of layer in this comp
+  7. close together in the frame and in time (large backgrounds are left out)
+A group always keeps parents, children and track mattes together. A group that covers more than 3/4 of
+the comp is listed unticked.
+
+
+WHAT HAPPENS
+------------
+Find reads every layer of the active comp once: switches, in/out points, parents, mattes, expressions,
+effects, and an on-screen box. The box is computed by the script, without any helper layer:
+- text and shape layers: sourceRectAtTime; other layers: the size of their source;
+- 2D anchor point, position, scale and rotation, through the whole parent chain, at the start, the end,
+  8 moments in between and every transform keyframe (16 moments when a transform has an expression);
+- a 3D layer (or a 3D parent), or a layer with layer styles or with an effect that can draw outside the
+  layer (Glow, blurs, Drop Shadow, distortions...), counts as the whole frame. Colour effects and effects
+  that only remove pixels keep the layer's own box: Fill, Tint, Tritone, Levels, Curves, Hue/Saturation,
+  Brightness & Contrast, Color Balance, Black & White, Exposure, Vibrance, Change Color, Invert, Posterize,
+  Threshold, Photo Filter, Lumetri, Colorama, Channel Mixer, Auto Color/Contrast/Levels, Shadow/Highlight,
+  Color Key, Linear / Radial / Gradient Wipe, Venetian Blinds, Set Matte, Posterize Time. Expression
+  controls (Slider, Point, Angle, Checkbox, Color, Layer, Dropdown) and preset control effects (for example
+  Animation Composer's "AC IN ... Controls") draw nothing and are ignored too.
+Then it builds the groups and checks each one. Nothing in the project changes.
+
+Make (and Precompose selected), for each group:
+0. Bake (only if "Bake expressions to keyframes first" is on): each expression of the group that would
+   change inside a precomp (thisComp, index, wiggle, random) and holds a number, a point or a colour gets one
+   keyframe per frame over the layer's time in the comp, with the value it shows now. The expression is
+   then switched off; its text stays, so you can switch it back on. Text, path and other expressions are
+   not baked, and their group stays refused.
+1. Precompose (Layer > Pre-compose with "Move all attributes"). The new precomp layer takes the place of the
+   top layer of the group, so layers that sat between the members end up below it; Find has checked that
+   this does not change the picture.
+2. Motion blur settings of the comp are copied to the precomp; the precomp layer gets motion blur on if any
+   of its layers had it. Collapse Transformations: on an Illustrator / PDF / EPS layer it is Continuously
+   Rasterize and renders the same inside the precomp. If a member has a blending mode other than Normal
+   (Screen, Add, Multiply...) or is a comp layer with Collapse on, the new precomp layer gets Collapse
+   Transformations on: its layers then keep blending with the layers below in this comp, as before.
+   Keep that switch on; turning it off (or adding an effect or mask to that precomp layer) flattens it.
+3. Crop to content (if ticked): the precomp is resized to the content box + margin (kept inside the frame),
+   the layers inside move by the same amount (every position keyframe too), and the precomp layer is placed
+   so nothing moves on screen. Not cropped (and said so) when: a layer has effects or is 3D (full frame), a
+   top layer has a position expression other than wiggle() / loopOut() / loopIn() (those follow the shifted keyframes), the content is outside the frame, or the box covers more than 80 %
+   of the frame.
+4. Nulls (if "Keep nulls in the main comp" is on): every null of the group that has no parent, no
+   expression and no effect is copied back to the main comp, just above the precomp layer. The null left
+   inside the precomp loses its keyframes and follows that copy by expression
+   (comp("Main").layer("CTRL").transform.position - [crop offset], and anchor, scale, rotation), so its
+   children move exactly as before. Animate the null in the main comp. If its name is already used there
+   (for example by the precomp layer itself), the copy is called "<name> (null)". Nulls with a parent,
+   expressions or effects stay inside, and the report says why. After linking, the script checks that the
+   inner null is exactly where it was at 5 moments; if not, Make stops with "the null ... would move":
+   press Ctrl+Z once and send the log.
+5. The precomp layer is trimmed to the time its layers are visible.
+6. 3D groups (2.3): when every visible layer of the group is 3D, the precomp keeps the comp size (never
+   cropped) and its layer is made 3D with Collapse Transformations on, so the layers inside still use this
+   comp's camera and lights. The line says "3D, check after Make": scrub once and check depth order,
+   shadows and intersections with the other 3D layers. If anything changed, press Ctrl+Z once.
+   3D nulls stay inside the precomp.
+
+A group is refused (—) when any of its layers:
+- is a camera or light, is locked, is an adjustment layer;
+- mixes 3D and 2D layers in the same group;
+- has Preserve Transparency on;
+- has an expression that would give another result inside the precomp. The reason names the property and
+  quotes the part of the expression:
+    thisComp.layer("X") where X stays outside the group;  any other use of thisComp;  index.
+  Allowed: thisComp.layer("a layer of the same group"), thisComp.frameDuration / duration, and
+  thisComp.width / height (then that group is made without crop, since the crop changes the comp size);
+- is read by an expression on another layer by its name, or the comp has an expression that reads layers by
+  number at or below the group;
+- is used by an effect on another layer (or uses another layer in an effect), e.g. Set Matte, Displacement Map;
+- or when a visible layer between the members touches a member below it (same time and same place on screen):
+  moving the member above it would change the picture.
+In the Precompose tab these reasons are warnings: you choose.
+
+Warning only (the group is still ticked and made): wiggle(), random(), gaussRandom(), seedRandom().
+Their "random" result is seeded by the layer number, which changes inside the precomp, so the
+wiggle keeps its amount and speed but follows a different path. The line says
+"warning: wiggle/random will change (N)" and the box below names each layer and property. Untick the
+line if the exact path matters, or turn the expression into keyframes first
+(Animation > Keyframe Assistant > Convert Expression to Keyframes).
+
+
+THE REPORT
+----------
+After Make, the box below the list shows one line per precomp:
+  'Logo' · cropped to 340x160 at 70,20     size of the precomp and its top-left corner in the comp
+  'BG stars' · not cropped: <reason>        made at full comp size; the reason says why
+The log file Documents/PrecompKit_log.txt gets one line per step: each layer read ("read #12/140 'Title'"),
+each group checked, each precompose, crop and trim. The file is closed after every line, so after a crash
+the last line shows where it stopped. Over 2 MB it is renamed PrecompKit_log_old.txt and a new one starts.
+
+
+UNDO AND SAFETY
+---------------
+- Find never changes the project and makes no undo step.
+- Make is one undo group: one Ctrl+Z (Cmd+Z) undoes all its precomps. Precompose selected is one undo too.
+- If Make stops on an error or you press Stop, what was made before stays and is still one undo.
+- Make refuses to run if the comp changed after Find (layers added, deleted): press Find again.
+- No helper layers, no expressions are added to measure anything. No render comparison in this version:
+  check the comp yourself after Make (scrub a few moments).
+- Renaming afterwards is safe: rename the new comps in the Project panel and their layers in the main comp
+  as you like; PrecompKit does not read them by name. Only "Keep nulls in the main comp" adds expressions
+  that name the main comp and the null in it (comp("Main").layer("CTRL (null)")). After Effects normally
+  updates those expressions when you rename in AE; if an expression error appears or the layers stop
+  following the null, give back the old name or press Ctrl+Z.
+
+
+LIMITS
+------
+- Works on the active comp only. 3D groups: all 3D only, never cropped, check the result by eye.
+- The on-screen box is sampled at moments, not every frame: a fast curve between two keyframes can reach a
+  bit further. The 40 px margin covers normal cases; raise it for wild motion, big glows or long motion blur.
+- Illustrator / PDF / EPS footage counts at its full source size (for AI_to_AE_Prep layers that is the whole
+  artboard), because a script cannot see which pixels of the file are empty. Groups of such layers are
+  usually not cropped ("it covers most of the frame"). Shape and text layers are measured exactly.
+- Shape paths and text animators that move without transform keyframes are sampled at 10 moments.
+- "Close together" is skipped when more than 400 layers are left after the other rules.
+- Track mattes need After Effects 2023 or later for "any layer as matte"; older-style mattes (the layer above)
+  are read too.
+- Linked nulls: renaming the main comp or the null in the main comp breaks the link (the expression shows
+  an error; fix the name in it). Moving, scaling or rotating the precomp layer itself moves its contents but
+  not the null in the main comp, so they no longer match: move the null instead.
+- Speed (draft mode, comp trim), Explode and Extend are not in this version.
+- Needs After Effects 2024 or later (layer ids).
+
+
+TROUBLESHOOTING
+---------------
+"Open a comp first..."                      No comp is active. Click in the comp's timeline, press again.
+"Press Find first" / "No line is ticked"     Make needs a Find and at least one ✓ line.
+"The comp changed during Find / after Find" Layers were added or removed. Press Find again.
+"Find stopped: <error> (line N)"           Please send the message, a screenshot of the whole panel and the last
+                                            lines of Documents/PrecompKit_log.txt.
+The list opens in a separate window         The docked panel was too small to draw it. Make the panel taller, or
+                                            keep using the window: ticking works there, Make is in the panel.
+Every group is refused                      Click a line to read the reason. Common: locked layers, 3D + 2D mixed,
+                                            expressions with thisComp or wiggle, an expression that reads layers
+                                            by number.
+"not cropped: 'X' has the effect 'Y'..."    That effect can draw outside the layer (or X is 3D), so its size
+                                            cannot be known. The precomp is made at full size; nothing changes.
+Something looks different after Make        Ctrl+Z once undoes all of Make. Please send a screenshot before and
+                                            after, and the last lines of the log.
+"Log is off"                                Turn on "Allow Scripts to Write Files and Access Network" (INSTALL 4).
+After Effects shows "Not responding"        It should not: Find runs in short steps. Please send the last lines
+                                            of the log (they show the layer it was on).
+
+
+VERSION HISTORY
+---------------
+2.3    (tested in After Effects 14 Dec 2026) 3D groups allowed when all their layers are 3D (3D precomp layer + Collapse, no crop).
+2.2.2  Keep nulls: the copied null is found wherever AE puts it (AE 2.2.1 stopped with "copying null ... failed").
+2.2.1  Keep nulls: the main-comp null gets its values set from the original (not from the copy), plus a check.
+2.2    Option "Bake expressions to keyframes first" (both tabs, off): bakes the expressions that would change.
+2.1    Keep nulls in the main comp: the null stays outside, a linked copy inside drives its children.
+2.0.10 Expression controls and preset control effects (Animation Composer) no longer block the crop.
+2.0.9  Colour and wipe effects no longer block the crop; "not cropped" names the layer and the effect.
+2.0.8  Crop also works when a top layer's position has wiggle(), loopOut() or loopIn() only.
+2.0.7  Fix: Make stopped with "Function comp.layerByID is undefined".
+2.0.6  Make always answers: a message when Find was not run or nothing is ticked, and any error is shown and logged.
+2.0.5  Blending modes no longer refuse a group: the new precomp layer gets Collapse Transformations on.
+2.0.4  wiggle / random no longer refuse a group: a warning on the line and in the box (the path changes).
+2.0.3  The list keeps a fixed height (up to 240 px); the reasons box below takes the rest of the panel.
+2.0.2  Collapse Transformations / Continuously Rasterize no longer refuses a group. Expression reasons name
+       the property and quote the expression; thisComp.layer("member"), frameDuration, duration and
+       width / height (no crop then) are allowed. Panel: Make and the options keep their height.
+2.0.1  The refusal reason is written in the list line itself; the box below lists every reason; the first
+       line is selected after Find; each reason also goes to the log.
+2.0  Rewritten from scratch. Tabs Precompose and Auto Group only. Boxes computed in the script (no helper
+     layer, no expressions); list created fresh on every Find, in its own tab, with a separate window if the
+     panel cannot show it; Find in short steps with Stop; step-by-step log in Documents/PrecompKit_log.txt.
+1.0-1.4  (13-14 Dec 2026) earlier build with five tabs; did not work in After Effects; replaced by 2.0.
+
+
+TERMS
+-----
+Free to use in personal and commercial projects. Provided as is, without warranty: keep a copy of your files.
+Please don't resell or re-upload the script; link to panlamb.github.io/portfolio/tools/ instead.
+Found a bug, or it does not work? Email panos.lambrakis@gmail.com with: the script and version, your
+After Effects version and Windows or Mac, what you did, what you expected, what happened, and
+screenshots (the error or the report, the Timeline panel, the panel settings).
+Questions or commissions: panos.lambrakis@gmail.com
