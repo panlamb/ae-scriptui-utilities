@@ -19,7 +19,8 @@ In Illustrator
      2 Each layer:       one tick per layer, per artboard. Ticked: every object in it gets its own layer.
                          Unticked: the whole layer stays one layer (layers with more than 10 objects start
                          unticked). "-> N layers" and the preview on the right show the result before you run.
-     3 Extras:           "Editable text in After Effects" (optional, needs AE_TextFromAI; leave it off without it).
+     3 Extras:           "Editable text in After Effects" (optional, needs AE_TextFromAI,
+                         which comes in a later release; until then leave it off).
    Masks, blend modes, names and the frame for zoom-out are always handled; there is nothing to set.
    Press "Prepare for After Effects". To stop, hold Esc.
 

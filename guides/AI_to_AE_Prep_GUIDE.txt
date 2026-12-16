@@ -39,6 +39,7 @@ Large storyboards (recommended): split by hand first
 2. Open one artboard file and run the script: <file>_AE.ai is saved next to it. Next file.
 
 Live text in After Effects (optional, with AE_TextFromAI)
+AE_TextFromAI is not on the Tools page yet: it comes in a later release. Until then, leave this option off.
 After Effects imports Illustrator text as vector shapes: you cannot retype a word or change the font in AE.
 1. Tick "Editable text in After Effects" (card 3). Run as usual.
 2. In After Effects import the .ai (Composition – Retain Layer Sizes) and open its comp.
@@ -104,7 +105,8 @@ AI_to_AE_Prep_settings.txt in your user settings folder (Windows: %APPDATA%); de
 
 3  Extras (optional)
 - Editable text in After Effects. Default: off. Writes <file>_AE.text.json next to each result. See "Live text in
-  After Effects" under HOW TO USE. Leave it off if you do not use AE_TextFromAI.
+  After Effects" under HOW TO USE. Leave it off if you do not use AE_TextFromAI
+  (not released yet; it comes in a later release).
 
 Buttons
 - Help: opens this guide (it must sit next to the script).
