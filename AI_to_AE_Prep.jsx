@@ -14,26 +14,47 @@
 */
 (function () {
     var SCRIPT_NAME = "AI → AE Prep";
-    var VERSION = "3.5";
+    var VERSION = "3.21";
 
     var PROG = null, BATCH = "";
+
+    var CANCEL = false, CANCEL_ERR = "__AI2AE_CANCEL__";
+    function isCancel(e) { return CANCEL || (e && e.message === CANCEL_ERR); }
+    function checkCancel() {
+        if (!CANCEL) {
+            try { if (ScriptUI.environment.keyboardState.keyName === "Escape") CANCEL = true; } catch (e) {}
+        }
+        if (CANCEL) {
+            if (PROG) { try { PROG.hint.text = "Stopping\u2026"; PROG.t2.text = "Stopping… closing the current file without saving"; PROG.w.update(); } catch (e) {} }
+            throw new Error(CANCEL_ERR);
+        }
+    }
     function progOpen(total) {
         try {
-            var w = new Window("palette", "AI \u2192 AE Prep", undefined, { closeButton: false });
+            var w = new Window("palette", "AI \u2192 AE Prep  v" + VERSION, undefined, { closeButton: false });
             w.alignChildren = "fill";
-            var t1 = w.add("statictext", undefined, " "); t1.preferredSize.width = 380;
-            var bar = w.add("progressbar", undefined, 0, Math.max(1, total)); bar.preferredSize.width = 380;
-            var t2 = w.add("statictext", undefined, " "); t2.preferredSize.width = 380;
+            var t1 = w.add("statictext", undefined, " "); t1.preferredSize.width = 420;
+            var bar = w.add("progressbar", undefined, 0, Math.max(1, total)); bar.preferredSize.width = 420;
+            var t2 = w.add("statictext", undefined, " "); t2.preferredSize.width = 420;
+            // v3.16: no Stop button. Illustrator does not deliver clicks to this window while the script works (Panos's
+            // test), so the button did nothing. The Esc key is read directly from the keyboard and works.
+            var hint = w.add("statictext", undefined, "To stop: press and hold the Esc key for a second.");
+            try { hint.graphics.font = ScriptUI.newFont(hint.graphics.font.name, "BOLD", hint.graphics.font.size); } catch (eF) {}
             w.show();
-            PROG = { w: w, t1: t1, t2: t2, bar: bar, last: 0, t0: new Date().getTime() };
+            PROG = { w: w, t1: t1, t2: t2, bar: bar, stop: null, hint: hint, total: Math.max(1, total), last: 0, t0: new Date().getTime() };
         } catch (e) { PROG = null; }
     }
     function progStep(i, label) {           
-        if (!PROG) return;
-        PROG.bar.value = i; PROG.t1.text = BATCH + label; PROG.t2.text = " ";
-        try { PROG.w.update(); } catch (e) {}
+        if (PROG) {
+            PROG.bar.value = i;
+            var pc = Math.round(100 * i / PROG.total);
+            PROG.t1.text = BATCH + label + "  \u00B7  " + pc + "%"; PROG.t2.text = " ";
+            try { PROG.w.update(); } catch (e) {}
+        }
+        checkCancel();
     }
     function progTick(label) {              
+        checkCancel();                      // v3.16: Esc is read on every call, not only on screen refreshes
         if (!PROG) return;
         var now = new Date().getTime();
         if (now - PROG.last < 200) return;
@@ -41,6 +62,7 @@
         var sec = Math.round((now - PROG.t0) / 1000);
         PROG.t2.text = Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) + "  \u00B7  " + label;
         try { PROG.w.update(); } catch (e) {}
+        checkCancel();
     }
     function progClose() { if (PROG) { try { PROG.w.close(); } catch (e) {} PROG = null; } }
 
@@ -67,28 +89,27 @@
     }
 
     var MAX_DIR = 235, MAX_FILE = 250;
-
+    // v3.8: default output = the source file's own folder (users asked for it); the names end in "_AE".
+    // Only when that folder's path leaves no room for file names under the Windows limit, a "<name>_AE" folder on the
+    // Desktop is proposed instead.
     function defaultOutFolder(src) {
-        var dir = src.parent.fsName, base = baseName(src);
-
-        var room = Math.min(MAX_DIR, MAX_FILE - 60) - dir.length - 1 - 3;
-        if (room >= 6) return new Folder(dir + "/" + shortBase(base, room) + "_AE");
-        room = Math.min(MAX_DIR, MAX_FILE - 24) - dir.length - 1 - 3;
-        if (room >= 1) return new Folder(dir + "/" + shortBase(base, Math.min(room, 12)) + "_AE");
-        if (dir.length + 3 <= Math.min(MAX_DIR, MAX_FILE - 16)) return new Folder(dir + "/AE");
-        return new Folder(Folder.desktop.fsName + "/" + shortBase(base, 30) + "_AE");
+        var dir = src.parent;
+        if (dir.fsName.length <= MAX_DIR && MAX_FILE - dir.fsName.length - 1 >= 24) return dir;
+        return new Folder(Folder.desktop.fsName + "/" + shortBase(baseName(src), 30) + "_AE");
     }
 
+    // File name that fits the limit: <file>_01_<artboard>_AE.ai (several artboards) or <file>_AE.ai (one).
+    // The artboard name shortens first, then the file name. "_01" (artboard number) and "_AE.ai" always stay.
     function fitName(base, num, abName, room) {
-        var fixed = (num ? "_" + num : "_AE") + ".ai";
+        var fixed = (num ? "_" + num : "") + "_AE.ai";
         var abPart = num && abName ? "_" + abName : "";
-        if (base.length + abPart.length + fixed.length <= room) return base + (num ? "_" + num + abPart : "_AE") + ".ai";
+        if (base.length + abPart.length + fixed.length <= room) return base + (num ? "_" + num + abPart : "") + "_AE.ai";
         var left = room - fixed.length;
         var b = shortBase(base, Math.max(4, Math.ceil(left * 0.6)));
         var aLen = left - b.length - 1;
         var ab = num && abName && aLen >= 3 ? "_" + shortBase(abName, aLen) : "";
         if (b.length + ab.length + fixed.length > room) b = shortBase(b, Math.max(1, room - fixed.length - ab.length));
-        return b + (num ? "_" + num + ab : "_AE") + ".ai";
+        return b + (num ? "_" + num + ab : "") + "_AE.ai";
     }
 
     function shortBase(s, n) { s = String(s); return s.length > n ? s.substr(0, n).replace(/[\s_\-\.]+$/, "") : s; }
@@ -197,7 +218,7 @@
     }
 
     function safe(fn, fallback) {
-        try { return fn(); } catch (e) { return fallback; }
+        try { return fn(); } catch (e) { if (isCancel(e)) throw e; return fallback; }
     }
 
     function clipPathOf(g) {
@@ -376,7 +397,18 @@
         return true;
     }
 
-    function handleClipGroups(doc, abRect, mode, stats) {
+    // v3.19: an M pair is made only where the clipping group becomes its own layer: directly on a layer that is split,
+    // or in a group that opens (TAG_ORIG). Anywhere else (a layer kept as one piece, a group that stays a group) the
+    // mask stays a mask: a white MATTE there would show and could not be hidden (Panos's test of 3.17).
+    function atSplitSpot(it, keepSet) {
+        if (keepSet && keepSet[rootLayerName(it)] === true) return false;
+        var p = safe(function () { return it.parent; }, null);
+        if (!p) return false;
+        if (p.typename === "Layer") return true;
+        return p.typename === "GroupItem" && safe(function () { return p.note; }, "") === TAG_ORIG;
+    }
+
+    function handleClipGroups(doc, abRect, mode, stats, keepSet) {
         if (mode === "keep") return;
         var list = [], i;
         for (i = 0; i < doc.groupItems.length; i++) if (doc.groupItems[i].clipped) list.push(doc.groupItems[i]);
@@ -388,10 +420,17 @@
             if (!cb) continue;
 
             if (coversArtboard(abRect, cb) && (isAxisRect(cp) || fillsBounds(cp, cb))) {
-                if (unclip(g, cp)) stats.clipReleased = (stats.clipReleased || 0) + 1;
+                if (unclip(g, cp)) {
+                    stats.clipReleased = (stats.clipReleased || 0) + 1;
+                    // v3.19: now a plain group; on a split layer (level 1) it opens like any small group
+                    var gp = safe(function () { return g.parent; }, null);
+                    if (gp && gp.typename === "Layer" && gp.parent && gp.parent.typename === "Document" &&
+                        atSplitSpot(g, keepSet) && g.pageItems.length <= SPLIT_LIMIT) g.note = TAG_ORIG;
+                }
                 continue;
             }
             if (mode !== "matte" || inClipGroup(g)) continue;
+            if (!atSplitSpot(g, keepSet)) { stats.clipKeptInWhole = (stats.clipKeptInWhole || 0) + 1; continue; }   // v3.19
             var abA = (abRect[2] - abRect[0]) * (abRect[1] - abRect[3]);
             var ix = Math.min(cb[2], abRect[2]) - Math.max(cb[0], abRect[0]), iy = Math.min(cb[1], abRect[1]) - Math.max(cb[3], abRect[3]);
 
@@ -464,10 +503,11 @@
         return "inside " + p.typename;
     }
 
-    function markOrigDeep(g) {
+    // v3.19: inside an expand result (group with its own effect) only the first level opens, and only small groups.
+    function markOrigOne(g) {
         for (var i = 0; i < g.pageItems.length; i++) {
             var c = g.pageItems[i];
-            if (c.typename === "GroupItem" && !c.clipped) { c.note = TAG_ORIG; markOrigDeep(c); }
+            if (c.typename === "GroupItem" && !c.clipped && c.pageItems.length <= SPLIT_LIMIT) c.note = TAG_ORIG;
         }
     }
 
@@ -483,138 +523,505 @@
 
     // ------------------------------------------------------------------ dialog
 
+    // v3.19 (Panos, after 3.18: "it got confusing"): split like Illustrator's "Release to Layers (Sequence)", two
+    // levels at most.
+    //   level 1: each object of a layer gets its own layer (dialog: ticked; layers with more than SPLIT_LIMIT objects
+    //            on the artboard start unticked = ONE layer; the user changes the ticks).
+    //   level 2: a group (or sublayer) among them opens once more, only if it has up to SPLIT_LIMIT objects.
+    //   deeper:  never. Groups stay groups; finer splits are the motion designer's job, by hand.
+    var SPLIT_LIMIT = 10;
+    function thousands(n) {
+        var t = String(n), out = "";
+        while (t.length > 3) { out = "," + t.substr(t.length - 3) + out; t = t.substr(0, t.length - 3); }
+        return t + out;
+    }
+    function layerHas(L, r) {                    // visible layer L (or a sublayer) has something on artboard r (null: anywhere)
+        var k;
+        try { if (!L.visible) return false; } catch (eV) {}
+        for (k = 0; k < L.pageItems.length; k++) {
+            if (!r) return true;
+            var hit = safe(function () { return intersects(L.pageItems[k].geometricBounds, r); }, false);
+            if (hit) return true;
+        }
+        for (k = 0; k < L.layers.length; k++) if (layerHas(L.layers[k], r)) return true;
+        return false;
+    }
+    function objectsOn(L, r) {                   // level-1 objects of layer L on artboard r
+        var out = [], k;
+        for (k = 0; k < L.pageItems.length; k++) {
+            var it = L.pageItems[k];
+            if (!r || safe(function () { return intersects(it.geometricBounds, r); }, false)) out.push(it);
+        }
+        for (k = 0; k < L.layers.length; k++) if (layerHas(L.layers[k], r)) out.push(L.layers[k]);
+        return out;
+    }
+    function piecesOf(o) {                       // how many AE layers one level-1 object gives when its layer is split
+        var n;
+        if (o.typename === "Layer") { n = o.pageItems.length + o.layers.length; return (n >= 1 && n <= SPLIT_LIMIT) ? n : 1; }
+        if (o.typename === "GroupItem") {
+            if (o.clipped) return 2;             // M pair: content + hidden MATTE
+            n = o.pageItems.length;
+            return (n >= 1 && n <= SPLIT_LIMIT) ? n : 1;
+        }
+        return 1;
+    }
+    // v3.20: live texts that get their own layer although their piece does not split (not inside clipping groups)
+    function boundsOf(it) { return safe(function () { return it.geometricBounds; }, null); }
+    function opens(o) {                          // does this level-1 object open once more?
+        var n = o.typename === "Layer" ? o.pageItems.length + o.layers.length : (o.typename === "GroupItem" && !o.clipped ? o.pageItems.length : 0);
+        return n >= 1 && n <= SPLIT_LIMIT;
+    }
+    function textsIn(c, out, r) {                // bounds of the texts inside c (groups and sublayers, not clipping groups)
+        var k, it, b;
+        for (k = 0; k < c.pageItems.length; k++) {
+            it = c.pageItems[k];
+            if (it.typename === "TextFrame") { b = boundsOf(it); if (b && (!r || intersects(b, r))) out.push(b); }
+            else if (it.typename === "GroupItem" && !it.clipped) textsIn(it, out, r);
+        }
+        if (c.typename === "Layer") for (k = 0; k < c.layers.length; k++) textsIn(c.layers[k], out, r);
+        return out;
+    }
+    function deepTexts(o, out, r) {              // texts in a level-1 object that the split itself does not reach
+        var k, c;
+        if (o.typename === "GroupItem" && o.clipped) return out;
+        if (o.typename !== "GroupItem" && o.typename !== "Layer") return out;
+        if (!opens(o)) return textsIn(o, out, r);
+        for (k = 0; k < o.pageItems.length; k++) { c = o.pageItems[k]; if (c.typename === "GroupItem" && !c.clipped) textsIn(c, out, r); }
+        if (o.typename === "Layer") for (k = 0; k < o.layers.length; k++) textsIn(o.layers[k], out, r);
+        return out;
+    }
+    function unionB(a, b) { return !a ? [b[0], b[1], b[2], b[3]] : [Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3])]; }
+    function layerBox(L) {                       // union of everything in a layer (sublayers too)
+        var u = null, k, b;
+        for (k = 0; k < L.pageItems.length; k++) { b = boundsOf(L.pageItems[k]); if (b) u = unionB(u, b); }
+        for (k = 0; k < L.layers.length; k++) { b = layerBox(L.layers[k]); if (b) u = unionB(u, b); }
+        return u;
+    }
+    function pieceBoxes(o, out) {                // the boxes of the layers a level-1 object gives when split
+        var k, b;
+        if (opens(o)) {
+            for (k = 0; k < o.pageItems.length; k++) { b = boundsOf(o.pageItems[k]); if (b) out.push(b); }
+            if (o.typename === "Layer") for (k = 0; k < o.layers.length; k++) { b = layerBox(o.layers[k]); if (b) out.push(b); }
+        } else {
+            b = o.typename === "Layer" ? layerBox(o) : boundsOf(o);
+            if (b) out.push(b);
+        }
+        return out;
+    }
+
+    // v3.20 (Panos agreed): every live text gets its own layer, also inside a group that stays a group or in an
+    // unticked layer. It moves just above the piece it was in (so AE_TextFromAI can make it editable). Not out of
+    // clipping groups or M contents: the mask cuts it there.
+    function liftTextsToOwnLayer(doc, keepSet, stats) {
+        var list = [], i, t, cur, par, top, blocked;
+        for (i = 0; i < doc.textFrames.length; i++) list.push(doc.textFrames[i]);
+        for (i = 0; i < list.length; i++) {
+            t = list[i]; cur = t; top = null; blocked = false;
+            if (atSplitSpot(t, keepSet)) continue;                    // already its own layer
+            while (true) {
+                par = safe(function () { return cur.parent; }, null);
+                if (!par || par.typename !== "GroupItem") break;
+                if (par.clipped || isMatteContent(par)) { blocked = true; break; }
+                top = par;
+                if (atSplitSpot(par, keepSet)) break;                 // par is one layer: the text goes right above it
+                cur = par;
+            }
+            if (blocked || !top) continue;
+            if (safe(function () { t.move(top, ElementPlacement.PLACEBEFORE); return true; }, false)) stats.txtOwn = (stats.txtOwn || 0) + 1;
+        }
+        if (stats.txtOwn) removeEmptyGroups(doc);
+    }
+
+    // working copy: a sublayer that does not open becomes one group with its name (one AE layer)
+    function wrapLayer(S) {
+        var k, items = [], g;
+        for (k = 0; k < S.layers.length; k++) wrapLayer(S.layers[k]);
+        if (!S.pageItems.length) return null;
+        for (k = 0; k < S.pageItems.length; k++) items.push(S.pageItems[k]);
+        g = S.groupItems.add();
+        g.name = parseLayerName(S).name;
+        for (k = 0; k < items.length; k++) { var mv = items[k]; safe(function () { mv.move(g, ElementPlacement.PLACEATEND); }); }
+        return g;
+    }
+    function markLevel(L, level, stats) {
+        var k, it, S, n;
+        for (k = 0; k < L.layers.length; k++) {
+            S = L.layers[k];
+            n = S.pageItems.length + S.layers.length;
+            if (level >= 2 || n > SPLIT_LIMIT) { if (wrapLayer(S)) stats.wholeGroups = (stats.wholeGroups || 0) + 1; }
+            else markLevel(S, 2, stats);
+        }
+        if (level !== 1) return;
+        for (k = 0; k < L.pageItems.length; k++) {
+            it = L.pageItems[k];
+            if (it.typename !== "GroupItem" || it.clipped || isMatteContent(it)) continue;
+            if (it.pageItems.length <= SPLIT_LIMIT) it.note = TAG_ORIG;
+            else stats.wholeGroups = (stats.wholeGroups || 0) + 1;
+        }
+    }
+    function markSplitLevels(doc, keepSet, stats) {
+        for (var i = 0; i < doc.layers.length; i++) {
+            var L = doc.layers[i];
+            var root = L.name.indexOf("__ai2ae_old__") === 0 ? L.name.substr(13) : L.name;
+            if (keepSet && keepSet[root] === true) continue;          // one piece: nothing opens
+            markLevel(L, 1, stats);
+        }
+    }
+
     function showDialog(doc, src) {
+        // v3.15 (Panos: as friendly and good-looking as possible for less advanced users): header, three numbered
+        // cards (your file · keep in one piece · extras), grey help lines, Help button, one clear main button.
         var w = new Window("dialog", SCRIPT_NAME + "  v" + VERSION);
         w.orientation = "column";
         w.alignChildren = "fill";
-
-        var p0 = w.add("panel", undefined, "Source");
-        p0.alignChildren = "left";
-        p0.margins = [12, 16, 12, 10];
-        var rbIn = p0.add("radiobutton", undefined, doc ? ("The open file, IN THE SAME FILE: " + decodeURI(src.name) + " (for files with one artboard)") : "The open file, in the same file (none open)");
-        var rbDoc = p0.add("radiobutton", undefined, doc ? ("The open file, NEW FILES (one per artboard): " + decodeURI(src.name) + "  —  " + doc.artboards.length + " artboard(s)") : "The open file, new files (none open)");
-        var rbDir = p0.add("radiobutton", undefined, "All .ai files in a folder (split with \"Save each artboard to a separate file\")");
-        var cbBackup = p0.add("checkbox", undefined, "In the same file: keep a copy of the original in a \"_before AI2AE\" folder next to it");
-        cbBackup.value = true;
-        var gDir = p0.add("group");
-        var etDir = gDir.add("edittext", undefined, doc ? src.parent.fsName : Folder.myDocuments.fsName);
-        etDir.preferredSize.width = 380;
-        var btDir = gDir.add("button", undefined, "Folder…");
-        btDir.onClick = function () {
-            var f = Folder.selectDialog("Folder with the artboard files", new Folder(etDir.text));
-            if (f) { etDir.text = f.fsName; rbDir.value = true; rbDoc.value = false; rbIn.value = false; if (rbDir.onClick) rbDir.onClick(); }
-        };
-        var oneAb = !!doc && doc.artboards.length === 1;
-        rbIn.value = oneAb; rbDoc.value = !!doc && !oneAb; rbDir.value = !doc;
-        rbIn.enabled = oneAb; rbDoc.enabled = !!doc; cbBackup.enabled = oneAb;
-
-        var lb = null, layerNames = [];
-        if (doc) {
-            for (var li = 0; li < doc.layers.length; li++) layerNames.push(doc.layers[li].name);
-            var pL = w.add("panel", undefined, "Layers to split (Ctrl/Shift+click for several; layers NOT selected stay whole)");
-            pL.alignChildren = "fill";
-            pL.margins = [12, 16, 12, 10];
-            lb = pL.add("listbox", undefined, layerNames, { multiselect: true });
-            lb.preferredSize = [460, Math.min(160, 22 * layerNames.length + 8)];
-            for (li = 0; li < lb.items.length; li++) lb.items[li].selected = true;
-            var gLB = pL.add("group");
-            gLB.add("button", undefined, "All").onClick = function () { for (var z = 0; z < lb.items.length; z++) lb.items[z].selected = true; };
-            gLB.add("button", undefined, "None").onClick = function () { lb.selection = null; };
+        w.spacing = 12;
+        w.margins = [18, 16, 18, 16];
+        function grey(st) {
+            try { st.graphics.foregroundColor = st.graphics.newPen(st.graphics.PenType.SOLID_COLOR, [0.62, 0.62, 0.62, 1], 1); } catch (eG) {}
+            return st;
+        }
+        function bold(st, size) {
+            try { st.graphics.font = ScriptUI.newFont(st.graphics.font.name, "BOLD", size || st.graphics.font.size); } catch (eB) {}
+            return st;
+        }
+        function card(title) {
+            var p = w.add("panel", undefined, title);
+            p.alignChildren = "left";
+            p.margins = [14, 18, 14, 12];
+            p.spacing = 6;
+            return p;
         }
 
-        var p1 = w.add("panel", undefined, "Clean-up");
-        p1.alignChildren = "left";
-        p1.margins = [12, 16, 12, 10];
-        var cbRGB = p1.add("checkbox", undefined, "Convert to RGB");
-        var cbHidden = p1.add("checkbox", undefined, "Delete hidden items, guides, stray points, empty layers/groups");
-        var cbOff = p1.add("checkbox", undefined, "Delete everything outside the artboard");
-        var cbSym = p1.add("checkbox", undefined, "Break link to symbols");
-        var cbExpand = p1.add("checkbox", undefined, "Expand appearance / effects / brushes (not text)");
-        var cbOutline = p1.add("checkbox", undefined, "Create outlines from text");
-        cbRGB.value = cbHidden.value = cbOff.value = cbSym.value = cbExpand.value = true;
-        cbOutline.value = false;
+        // header
+        var gHead = w.add("group");
+        gHead.orientation = "column"; gHead.alignChildren = "left"; gHead.spacing = 2;
+        bold(gHead.add("statictext", undefined, "AI → AE Prep"), 20);
+        grey(gHead.add("statictext", undefined, "Gets your Illustrator file ready for After Effects: every object on its own layer, ready to animate."));
 
-        var p2 = w.add("panel", undefined, "Layers");
-        p2.alignChildren = "left";
-        p2.margins = [12, 16, 12, 10];
-        p2.add("statictext", undefined, "Every object on its own top-level layer (clipping groups stay whole).");
-        var cbPrefix = p2.add("checkbox", undefined, "Prefix each layer name with its original layer/group");
-        cbPrefix.value = true;
-        var cbBlend = p2.add("checkbox", undefined, "Blend modes: own layer, mode in the name (e.g. [screen])");
-        cbBlend.value = true;
+        // 1 · your file (v3.13/3.14: open file only, results next to it, the original never changes)
+        var p0 = card("1   Your file");
+        var outF = defaultOutFolder(src), nAb = doc.artboards.length;
+        bold(p0.add("statictext", undefined, decodeURI(src.name)));
+        p0.add("statictext", undefined, nAb + (nAb > 1 ? " artboards  →  " + nAb + " files" : " artboard  →  1 file") + " for After Effects");
+        grey(p0.add("statictext", undefined, "Saved " + (outF.fsName === src.parent.fsName ? "next to the original" : "in " + outF.fsName) + " as " +
+            (nAb > 1 ? baseName(src) + "_01_…_AE.ai" : baseName(src) + "_AE.ai") + ". Your original is not changed."));
 
-        var pc = w.add("panel", undefined, "Clipping masks (for motion in AE)");
-        pc.alignChildren = "left";
-        pc.margins = [12, 16, 12, 10];
-        var rbRelease = pc.add("radiobutton", undefined, "Artboard-sized masks: remove them (the comp already crops); keep the others whole");
-        var rbMatte = pc.add("radiobutton", undefined, "As above + other masks as pairs \"M1 MATTE\" / \"M1 … content → Alpha Matte\" (Track Matte in AE)");
-        var rbKeep = pc.add("radiobutton", undefined, "No change: all clipping groups stay whole");
-        rbRelease.value = true;
-        var cbGrow = pc.add("checkbox", undefined, "Artboard grows to the background that sticks out (for zoom out / pan) · the frame stays as guides and in the FRAME layer for AE_Setup");
-        cbGrow.value = false;
-
-        var p3 = w.add("panel", undefined, "Output");
-        p3.alignChildren = "fill";
-        p3.margins = [12, 16, 12, 10];
-        var g = p3.add("group");
-        g.alignChildren = "center";
-        var defOut = doc ? defaultOutFolder(src) : new Folder(etDir.text + "/AE");
-        var etOut = g.add("edittext", undefined, defOut.fsName);
-        rbDir.onClick = function () { etOut.text = new Folder(etDir.text + "/AE").fsName; };
-        rbDoc.onClick = function () { if (doc) etOut.text = defaultOutFolder(src).fsName; };
-        rbIn.onClick = function () { if (doc) etOut.text = src.parent.fsName; };
-        etOut.preferredSize.width = 380;
-        var btBrowse = g.add("button", undefined, "Change…");
-        btBrowse.onClick = function () {
-            var f = Folder.selectDialog("Output folder", doc ? src.parent : new Folder(etDir.text));
-            if (f) etOut.text = f.fsName;
+        // 2 · how each layer comes out. v3.19 (Panos: "it got confusing"): one list per artboard, one row per layer.
+        // Ticked = split (two levels at most), unticked = ONE layer; each row says how many layers it gives.
+        // Default: ticked if the layer has up to SPLIT_LIMIT objects on the artboard. A small layer the user unticked
+        // last time starts unticked again (settings "keepWhole", by name).
+        var remembered = (function () { var o = loadSettings(); return (o.keepWhole instanceof Array) ? o.keepWhole : []; })();
+        function wasKept(n) {
+            for (var r = 0; r < remembered.length; r++) if (String(remembered[r]).toLowerCase() === String(n).toLowerCase()) return true;
+            return false;
+        }
+        var layerNames = [], li;
+        for (li = 0; li < doc.layers.length; li++) layerNames.push(doc.layers[li].name);
+        var pL = card("2   How should each layer come out?");
+        pL.alignChildren = "fill";
+        grey(pL.add("statictext", undefined, "Ticked: each object in the layer becomes its own layer in After Effects."));
+        grey(pL.add("statictext", undefined, "Unticked: the whole layer stays ONE layer. Layers with more than " + SPLIT_LIMIT + " objects start unticked."));
+        var abSel = null, gStack = null, sets = [], ticked = [], pv = null;
+        if (nAb > 1) {
+            var gAb = pL.add("group");
+            gAb.add("statictext", undefined, "Artboard:");
+            abSel = gAb.add("dropdownlist", undefined, []);
+            abSel.preferredSize.width = 340;
+        }
+        var gBody = pL.add("group");                       // v3.20: list left, preview right
+        gBody.orientation = "row"; gBody.alignChildren = ["left", "top"]; gBody.spacing = 20;
+        if (nAb > 1) {
+            gStack = gBody.add("group");
+            gStack.orientation = "stack"; gStack.alignChildren = ["left", "top"];
+        }
+        function rowText(set, z, on) {
+            var tx = set.texts[z] ? "  + " + set.texts[z] + (set.texts[z] === 1 ? " text" : " texts") : "";
+            if (on) return "\u2192  " + set.pieces[z] + (set.pieces[z] === 1 ? " layer" : " layers") + tx;
+            return "\u2192  1 layer" + tx + (set.counts[z] > 1 && !tx ? "  (" + set.counts[z] + " objects)" : "");
+        }
+        function isOn(set, z) { return set.list ? !!set.list.items[z].selected : set.boxes[z].value; }
+        function refresh(set) {
+            var tot = 0, z;
+            for (z = 0; z < set.names.length; z++) {
+                var on = isOn(set, z);
+                if (set.infos[z]) set.infos[z].text = rowText(set, z, on);
+                tot += (on ? set.pieces[z] : 1) + set.texts[z];
+            }
+            redraw();
+            if (set.total) set.total.text = "About " + tot + " layers in After Effects" + (nAb > 1 ? " for this artboard." : ".");
+        }
+        for (var ai = 0; ai < nAb; ai++) {
+            var rAb = nAb > 1 ? doc.artboards[ai].artboardRect : null;
+            var host = nAb > 1 ? gStack.add("group") : gBody.add("group");
+            host.orientation = "column"; host.alignChildren = "left";
+            var set = { names: [], counts: [], pieces: [], texts: [], boxes: [], infos: [], list: null, host: host, total: null,
+                        rect: doc.artboards[ai].artboardRect, ab: ai, split: [], whole: [], tboxes: [], hi: -1, img: undefined };
+            for (li = 0; li < doc.layers.length; li++) {
+                if (!layerHas(doc.layers[li], rAb)) continue;
+                var objs = objectsOn(doc.layers[li], rAb), pc = 0, sb = [], tb = [], ub = null;
+                for (var oq = 0; oq < objs.length; oq++) {
+                    pc += piecesOf(objs[oq]);
+                    if (sb.length < 300) pieceBoxes(objs[oq], sb);
+                    deepTexts(objs[oq], tb, rAb);
+                    var ob = objs[oq].typename === "Layer" ? layerBox(objs[oq]) : boundsOf(objs[oq]);
+                    if (ob) ub = unionB(ub, ob);
+                }
+                set.names.push(layerNames[li]); set.counts.push(objs.length); set.pieces.push(Math.max(pc, 1));
+                set.texts.push(tb.length); set.split.push(sb); set.tboxes.push(tb); set.whole.push(ub);
+            }
+            var names = set.names;
+            if (!names.length) grey(host.add("statictext", undefined, "No visible layers on this artboard."));
+            else if (names.length <= 30) {
+                var ROWS = 10, cols = Math.ceil(names.length / ROWS);
+                var gCols = host.add("group");
+                gCols.orientation = "row"; gCols.alignChildren = "top"; gCols.spacing = 28;
+                for (var cI = 0; cI < cols; cI++) {
+                    var col = gCols.add("group");
+                    col.orientation = "column"; col.alignChildren = "left"; col.spacing = 4;
+                    for (var rI = 0; rI < ROWS; rI++) {
+                        var z0 = cI * ROWS + rI;
+                        if (z0 >= names.length) break;
+                        var nm0 = names[z0], row = col.add("group");
+                        row.spacing = 6;
+                        var cb = row.add("checkbox", undefined, nm0.length > 26 ? nm0.substr(0, 24) + "…" : nm0);
+                        cb.preferredSize.width = 190;
+                        cb.helpTip = "Ticked: each object in \"" + nm0 + "\" gets its own layer. Unticked: \"" + nm0 + "\" is ONE layer.";
+                        cb.value = set.counts[z0] <= SPLIT_LIMIT && !wasKept(nm0);
+                        if (set.counts[z0] <= SPLIT_LIMIT && wasKept(nm0)) ticked.push(nm0);
+                        var inf = grey(row.add("statictext", undefined, ""));
+                        inf.preferredSize.width = 150;
+                        cb.onClick = (function (st, zz) { return function () { st.hi = zz; refresh(st); }; })(set, z0);
+                        set.boxes.push(cb); set.infos.push(inf);
+                    }
+                }
+            } else {
+                grey(host.add("statictext", undefined, names.length + " layers. Selected = split. Ctrl+click (Cmd+click on Mac) to change."));
+                var shown = [];
+                for (li = 0; li < names.length; li++) shown.push(names[li] + "   (" + set.counts[li] + " objects)");
+                set.list = host.add("listbox", undefined, shown, { multiselect: true });
+                set.list.preferredSize = [480, 220];
+                for (li = 0; li < names.length; li++) {
+                    if (set.counts[li] <= SPLIT_LIMIT && !wasKept(names[li])) set.list.items[li].selected = true;
+                    if (set.counts[li] <= SPLIT_LIMIT && wasKept(names[li])) ticked.push(names[li]);
+                }
+                set.list.onChange = (function (st) { return function () { refresh(st); }; })(set);
+            }
+            if (names.length) { set.total = bold(host.add("statictext", undefined, "")); set.total.preferredSize.width = 420; }
+            refresh(set);
+            sets.push(set);
+            if (abSel) abSel.add("item", pad(ai + 1) + "  ·  " + doc.artboards[ai].name + "  (" + names.length + " layer" + (names.length === 1 ? "" : "s") + ")");
+        }
+        // v3.20 (Panos): preview of the artboard, boxes drawn on top. The picture is taken once per artboard
+        // (Document.imageCapture, small, in the temp folder), only when that artboard is shown.
+        var PW = 320, PH = 220, shots = [], stamp = String(new Date().getTime());
+        function curSet() { return sets[abSel && abSel.selection ? abSel.selection.index : 0] || null; }
+        function fitOf(set) {
+            var r = set.rect, W = r[2] - r[0], H = r[1] - r[3], sc = Math.min(PW / W, PH / H);
+            return { r: r, sc: sc, w: W * sc, h: H * sc };
+        }
+        // v3.21: 3.20 used Document.imageCapture only and showed no picture in Panos's Illustrator (Windows). Now:
+        // 1) Export PNG24 of the artboard, scaled to the preview size (artboard clipping, the artboard made active for
+        //    a moment, then back); 2) imageCapture as a fallback. The picture comes at the right size, so it is drawn
+        //    as is (drawImage with no size), with a scaled draw only as a fallback.
+        function shoot(set) {
+            if (set.img !== undefined) return;
+            set.img = null; set.exact = false;
+            var f = fitOf(set), n = shots.length, base = Folder.temp.fsName + "/ai2ae_preview_" + stamp + "_" + n;
+            var pf = null, okShot = false;
+            okShot = safe(function () {
+                pf = new File(base + ".png");
+                var before = doc.artboards.getActiveArtboardIndex();
+                doc.artboards.setActiveArtboardIndex(set.ab);
+                var eo = new ExportOptionsPNG24();
+                eo.artBoardClipping = true; eo.antiAliasing = true; eo.transparency = false; eo.saveAsHTML = false;
+                eo.horizontalScale = f.sc * 100; eo.verticalScale = f.sc * 100;
+                try { doc.exportFile(pf, ExportType.PNG24, eo); } finally { doc.artboards.setActiveArtboardIndex(before); }
+                if (!pf.exists) {                                  // some versions add a suffix to the name
+                    var got = Folder.temp.getFiles("ai2ae_preview_" + stamp + "_" + n + "*.png");
+                    if (got && got.length) pf = got[0];
+                }
+                return pf.exists;
+            }, false);
+            if (okShot) set.exact = true;
+            else okShot = safe(function () {
+                pf = new File(base + "_c.png");
+                var io = new ImageCaptureOptions();
+                io.resolution = 72; io.antiAliasing = true; io.transparency = false;
+                doc.imageCapture(pf, f.r, io);
+                return pf.exists;
+            }, false);
+            if (okShot) { shots.push(pf); set.img = safe(function () { return ScriptUI.newImage(pf); }, null); }
+            else shots.push(null);
+        }
+        function redraw() { if (pv) safe(function () { pv.hide(); pv.show(); return true; }, false); }
+        var gPv = gBody.add("group");
+        gPv.orientation = "column"; gPv.alignChildren = "left"; gPv.spacing = 4;
+        pv = gPv.add("group");
+        pv.preferredSize = [PW, PH];
+        pv.onDraw = function () {
+            var set = curSet();
+            if (!set) return;
+            var g = this.graphics, f = fitOf(set);
+            var ox = Math.round((PW - f.w) / 2), oy = Math.round((PH - f.h) / 2);
+            function pen(c, wd) { return g.newPen(g.PenType.SOLID_COLOR, c, wd); }
+            function box(b, p) {
+                var x0 = Math.max(b[0], f.r[0]), x1 = Math.min(b[2], f.r[2]), y0 = Math.min(b[1], f.r[1]), y1 = Math.max(b[3], f.r[3]);
+                if (x1 <= x0 || y0 <= y1) return;
+                g.newPath();
+                g.rectPath(ox + (x0 - f.r[0]) * f.sc, oy + (f.r[1] - y0) * f.sc, Math.max(2, (x1 - x0) * f.sc), Math.max(2, (y0 - y1) * f.sc));
+                g.strokePath(p);
+            }
+            try {
+                g.newPath(); g.rectPath(ox, oy, f.w, f.h);
+                g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [1, 1, 1, 1]));
+                if (set.img) {
+                    var drew = false;
+                    if (set.exact) { try { g.drawImage(set.img, ox, oy); drew = true; } catch (eI1) {} }
+                    if (!drew) { try { g.drawImage(set.img, ox, oy, f.w, f.h); } catch (eI2) {} }
+                } else {
+                    try { g.drawString("No preview picture (the boxes still show the layers)", pen([0.5, 0.5, 0.5, 1], 1), ox + 8, oy + 8); } catch (eS) {}
+                }
+                var pBlue = pen([0.1, 0.45, 1, 1], 1), pGrey = pen([0.45, 0.45, 0.45, 1], 2), pOr = pen([1, 0.5, 0, 1], 2), z, q, lst;
+                for (z = 0; z < set.names.length; z++) {
+                    if (isOn(set, z)) for (q = 0; q < set.split[z].length; q++) box(set.split[z][q], pBlue);
+                    else if (set.whole[z]) box(set.whole[z], pGrey);
+                    for (q = 0; q < set.tboxes[z].length; q++) box(set.tboxes[z][q], pBlue);
+                }
+                if (set.hi >= 0) {
+                    lst = isOn(set, set.hi) ? set.split[set.hi].concat(set.tboxes[set.hi]) : [set.whole[set.hi]];
+                    for (q = 0; q < lst.length; q++) if (lst[q]) box(lst[q], pOr);
+                }
+                g.newPath(); g.rectPath(ox, oy, f.w, f.h); g.strokePath(pen([0.6, 0.6, 0.6, 1], 1));
+            } catch (eDraw) {}
         };
-        var cbOpen = p3.add("checkbox", undefined, "Open the new files in Illustrator when done");
-        cbOpen.value = true;
-        var cbJson = p3.add("checkbox", undefined, "Write .text.json (for AE_Finish)");
-        cbJson.value = false;
+        function tint(st, c) {
+            try { st.graphics.foregroundColor = st.graphics.newPen(st.graphics.PenType.SOLID_COLOR, c, 1); } catch (eT) {}
+            return st;
+        }
+        tint(gPv.add("statictext", undefined, "■  blue: its own layer in After Effects"), [0.1, 0.45, 1, 1]);
+        tint(gPv.add("statictext", undefined, "■  grey: stays one layer"), [0.45, 0.45, 0.45, 1]);
+        tint(gPv.add("statictext", undefined, "■  orange: the layer you clicked last"), [1, 0.5, 0, 1]);
+        w.onShow = function () { var st0 = curSet(); if (st0) { shoot(st0); redraw(); } };
 
+        function keptOf(set) {                           // unticked names = ONE layer
+            var out = [], z;
+            for (z = 0; z < set.names.length; z++) if (!isOn(set, z)) out.push(set.names[z]);
+            return out;
+        }
+        function setTicks(set, fn) {                     // fn(name) → true (split) / false (one layer) / null (as is)
+            var z, v;
+            for (z = 0; z < set.names.length; z++) {
+                v = fn(set.names[z]);
+                if (v === null) continue;
+                if (set.list) set.list.items[z].selected = v; else set.boxes[z].value = v;
+            }
+            refresh(set);
+        }
+        if (abSel) {
+            abSel.onChange = function () {
+                var k = abSel.selection ? abSel.selection.index : 0;
+                for (var z = 0; z < sets.length; z++) sets[z].host.visible = (z === k);
+                if (sets[k]) { shoot(sets[k]); redraw(); }
+            };
+            abSel.selection = 0;
+            abSel.onChange();
+        }
+        var gLB = pL.add("group");
+        gLB.alignChildren = "center";
+        var btAll = gLB.add("button", undefined, "Tick all");
+        btAll.helpTip = "Split every layer, on every artboard.";
+        btAll.onClick = function () { for (var z = 0; z < sets.length; z++) setTicks(sets[z], function () { return true; }); };
+        var btNone = gLB.add("button", undefined, "Untick all");
+        btNone.helpTip = "Every layer stays ONE layer, on every artboard.";
+        btNone.onClick = function () { for (var z = 0; z < sets.length; z++) setTicks(sets[z], function () { return false; }); };
+        if (nAb > 1) {
+            var btCopy = gLB.add("button", undefined, "Same ticks on all artboards");
+            btCopy.helpTip = "Copies this artboard's ticks to every artboard that has the same layers.";
+            btCopy.onClick = function () {
+                var cur = sets[abSel.selection ? abSel.selection.index : 0], on = {}, z;
+                for (z = 0; z < cur.names.length; z++) on[String(cur.names[z]).toLowerCase()] = isOn(cur, z);
+                for (z = 0; z < sets.length; z++) setTicks(sets[z], function (n) { var k = String(n).toLowerCase(); return on.hasOwnProperty(k) ? on[k] : null; });
+            };
+        }
+        if (ticked.length) {
+            var uniq = [], seen = {};
+            for (li = 0; li < ticked.length; li++) if (!seen[ticked[li]]) { seen[ticked[li]] = true; uniq.push(ticked[li]); }
+            grey(pL.add("statictext", undefined, "Unticked, as last time: " + uniq.join(", ")));
+        }
+
+        // 3 · extras
+        var pX = card("3   Extras  (optional)");
+        var cbJson = pX.add("checkbox", undefined, "Editable text in After Effects");
+        cbJson.value = false;
+        cbJson.helpTip = "Writes a small .text.json file next to each result. In After Effects run AE_TextFromAI to turn the texts into editable text layers.";
+        grey(pX.add("statictext", undefined, "Needs the AE_TextFromAI script in After Effects. Leave it off if you don't use it."));
+
+        // v3.10-3.12 (Panos): clean-up, layer names, blend modes, masks and artboard growth always run, no options.
+
+        // buttons: Help left, Cancel + main action right
         var btns = w.add("group");
-        btns.alignment = "right";
-        btns.add("button", undefined, "Cancel", { name: "cancel" });
-        btns.add("button", undefined, "OK", { name: "ok" });
+        btns.alignment = "fill";
+        var btHelp = btns.add("button", undefined, "Help");
+        btHelp.helpTip = "Open the guide (AI_to_AE_Prep_GUIDE.txt next to this script).";
+        btHelp.onClick = function () {
+            var gf = null;
+            try { gf = new File(new File($.fileName).parent.fsName + "/AI_to_AE_Prep_GUIDE.txt"); } catch (eH) {}
+            if (gf && gf.exists) gf.execute();
+            else alert("The guide AI_to_AE_Prep_GUIDE.txt is not next to the script.\nDownload it from panlamb.github.io/portfolio/tools/", SCRIPT_NAME);
+        };
+        var gR = btns.add("group");
+        gR.alignment = ["right", "center"];
+        gR.add("button", undefined, "Cancel", { name: "cancel" });
+        var btGo = gR.add("button", undefined, "Prepare for After Effects", { name: "ok" });
+        btGo.preferredSize.width = 200;
+        w.defaultElement = btGo;
 
         var S0 = loadSettings();
         function setIf(ctrl, key) { if (typeof S0[key] === "boolean") ctrl.value = S0[key]; }
-        setIf(cbRGB, "rgb"); setIf(cbHidden, "cleanHidden"); setIf(cbOff, "offArtboard"); setIf(cbSym, "breakSymbols");
-        setIf(cbExpand, "expand"); setIf(cbOutline, "outlineText"); setIf(cbPrefix, "prefix"); setIf(cbBlend, "aeBlend");
-        setIf(cbOpen, "openResults"); setIf(cbJson, "writeJson");
-        if (S0.clipMode === "matte" || S0.clipMode === "keep" || S0.clipMode === "release") {
-            rbRelease.value = S0.clipMode === "release"; rbMatte.value = S0.clipMode === "matte"; rbKeep.value = S0.clipMode === "keep";
-        }
-        setIf(cbGrow, "growArt");
+        setIf(cbJson, "writeJson");
 
-        if (w.show() !== 1) return null;
+        var shown1 = w.show();
+        for (var sq = 0; sq < shots.length; sq++) { var sf = shots[sq]; if (sf) safe(function () { sf.remove(); }); }   // v3.20: preview files
+        if (shown1 !== 1) return null;
         var chosen = {
-            rgb: cbRGB.value,
-            cleanHidden: cbHidden.value,
-            offArtboard: cbOff.value,
-            breakSymbols: cbSym.value,
-            expand: cbExpand.value,
-            outlineText: cbOutline.value,
-            prefix: cbPrefix.value,
-            aeBlend: cbBlend.value,
-            openResults: cbOpen.value,
+            rgb: true,             // v3.10: always (no Clean-up panel; old saved "false" values are ignored)
+            cleanHidden: true,
+            offArtboard: true,
+            breakSymbols: true,
+            expand: true,
+            outlineText: false,    // v3.11: never (text stays live)
+            prefix: true,          // v3.11: always
+            aeBlend: true,
+            openResults: true,     // v3.13: up to 10 results open in Illustrator, more → the folder opens
             writeJson: cbJson.value,
-            clipMode: rbMatte.value ? "matte" : (rbKeep.value ? "keep" : "release"),
-            growArt: cbGrow.value,
-            outPath: etOut.text,
-            batchDir: rbDir.value ? etDir.text : "",
-            inPlace: rbIn.value,
-            backup: cbBackup.value,
-            keepWhole: (function () {
-                var out = [];
-                if (!lb) return out;
-                for (var z = 0; z < lb.items.length; z++) if (!lb.items[z].selected) out.push(layerNames[z]);
+            clipMode: "matte",     // v3.12: always
+            growArt: true,
+            outPath: outF.fsName,  // v3.13: next to the source
+            batchDir: "",          // v3.14: folder mode removed
+            inPlace: false,        // v3.13: "In the same file" removed (results are <name>_AE.ai next to it)
+            backup: false,
+            keepByAb: (function () { var a = [], z; for (z = 0; z < sets.length; z++) a.push(keptOf(sets[z])); return a; })(),
+            keepWhole: (function () {          // all names kept on any artboard (memory; single-artboard files)
+                var out = [], seen = {}, z, y, k;
+                for (z = 0; z < sets.length; z++) {
+                    k = keptOf(sets[z]);
+                    for (y = 0; y < k.length; y++) if (!seen[k[y]]) { seen[k[y]] = true; out.push(k[y]); }
+                }
                 return out;
             })()
         };
-        saveSettings(chosen);
+        // remember: small layers (would split by default) that the user unticked, + names from other files
+        var mem = [], memSeen = {}, inFile = {}, m, z3;
+        for (m = 0; m < sets.length; m++) for (z3 = 0; z3 < sets[m].names.length; z3++) {
+            var n3 = sets[m].names[z3];
+            if (sets[m].counts[z3] <= SPLIT_LIMIT && !isOn(sets[m], z3) && !memSeen[n3]) { memSeen[n3] = true; mem.push(n3); }
+        }
+        for (m = 0; m < layerNames.length; m++) inFile[String(layerNames[m]).toLowerCase()] = true;
+        for (m = 0; m < remembered.length && mem.length < 60; m++) if (!inFile[String(remembered[m]).toLowerCase()]) mem.push(remembered[m]);
+        var toSave = {}, k2;
+        for (k2 in chosen) if (chosen.hasOwnProperty(k2) && k2 !== "keepByAb") toSave[k2] = chosen[k2];
+        toSave.keepWhole = mem;
+        saveSettings(toSave);
         return chosen;
     }
 
@@ -818,7 +1225,7 @@
         }
 
         var abRect = doc.artboards[abIndex].artboardRect;
-        SPLIT_BLEND = !!opts.aeBlend;
+        SPLIT_BLEND = false;   // v3.19: groups open only by the two-level rule (no deep split for blend modes)
 
         safe(function () {
             var rs = doc.rasterEffectSettings;
@@ -857,9 +1264,13 @@
 
         stats.txtLifted = liftTextsFromClipGroups(doc);
 
-        handleClipGroups(doc, abRect, opts.clipMode, stats);
-
-        for (i = 0; i < doc.groupItems.length; i++) doc.groupItems[i].note = isMatteContent(doc.groupItems[i]) ? "" : TAG_ORIG;
+        var keepSet = {};                                    // layers kept as ONE layer on this artboard (unticked)
+        if (opts.keepWhole) for (i = 0; i < opts.keepWhole.length; i++) keepSet[opts.keepWhole[i]] = true;
+        // v3.19: which groups open (TAG_ORIG): two levels at most, small groups only. Before the masks, so that
+        // M pairs are made only where an object gets its own layer.
+        markSplitLevels(doc, keepSet, stats);
+        handleClipGroups(doc, abRect, opts.clipMode, stats, keepSet);
+        liftTextsToOwnLayer(doc, keepSet, stats);           // v3.20
 
         if (opts.expand) {
             for (i = 0; i < doc.groupItems.length; i++) {
@@ -895,10 +1306,11 @@
                 var pi = doc.pageItems[i];
                 var nt = safe(function () { return pi.note; }, "");
                 if (nt.indexOf(TAG_EXP) !== 0) continue;
-                progTick("expand " + (nExp - i) + "/" + nExp);
                 var rest = nt.substr(TAG_EXP.length);
                 var isFx = rest.indexOf("fx|") === 0;
                 var keepName = rest.substr(3);
+                if (!isFx && keepName === "") continue;            // v3.16: plain unnamed objects, all at once below
+                progTick("expand " + (nExp - i) + "/" + nExp);
                 pi.note = isFx ? TAG_FXSRC : ""; 
                 doc.selection = null;
                 if (!safe(function () { pi.selected = true; return true; }, false)) continue;
@@ -910,7 +1322,7 @@
                         if (isFx) {
 
                             sel[0].note = TAG_ORIG;
-                            markOrigDeep(sel[0]);
+                            markOrigOne(sel[0]);      // v3.19: one level only
                         } else {
                             sel[0].note = "";
                         }
@@ -918,6 +1330,31 @@
                 }
             }
             doc.selection = null;
+
+            // v3.16: every plain, unnamed object (most of a detailed illustration) in ONE Expand Appearance command
+            // instead of one command per object (thousands of menu commands took minutes). Same result: nothing to
+            // rename, nothing to mark; objects without an appearance stay as they are. Fallback: one by one.
+            var batch = [];
+            for (i = 0; i < doc.pageItems.length; i++) {
+                var bi = doc.pageItems[i];
+                if (safe(function () { return bi.note; }, "") === TAG_EXP + "-|") { bi.note = ""; batch.push(bi); }
+                if (i % 200 === 0) progTick("expand: reading " + i + "/" + doc.pageItems.length);
+            }
+            if (batch.length) {
+                progTick("expand: " + batch.length + " objects in one step (Esc works after it)");
+                var okBatch = safe(function () { doc.selection = batch; app.executeMenuCommand("expandStyle"); return true; }, false);
+                doc.selection = null;
+                if (!okBatch) {
+                    for (i = batch.length - 1; i >= 0; i--) {
+                        progTick("expand " + (batch.length - i) + "/" + batch.length);
+                        var b1 = batch[i];
+                        doc.selection = null;
+                        if (safe(function () { b1.selected = true; return true; }, false)) app.executeMenuCommand("expandStyle");
+                    }
+                    doc.selection = null;
+                }
+                stats.expandedBatch = batch.length;
+            }
         }
 
         if (typeof $.global.AI2AE_TEST_AFTER_EXPAND === "function") $.global.AI2AE_TEST_AFTER_EXPAND(doc); 
@@ -953,7 +1390,7 @@
         var keepWhole = {}, anyKeep = false, roots = [];
         if (opts.keepWhole) for (i = 0; i < opts.keepWhole.length; i++) { keepWhole[opts.keepWhole[i]] = true; anyKeep = true; }
         if (anyKeep) for (i = 0; i < leaves.length; i++) roots[i] = rootLayerName(leaves[i].item);
-        var lastKeepRoot = null, lastKeepLayer = null, madeLayers = 0;
+        var lastKeepRoot = null, lastKeepLayer = null, madeLayers = 0, keptParts = {};
 
         var blendLost = 0, missing = 0, lostNames = [];
         for (i = leaves.length - 1; i >= 0; i--) {
@@ -961,10 +1398,19 @@
             var leaf = leaves[i];
             var item = findLeaf(i);
             if (!item) { missing++; continue; }
-            var NL, whole = anyKeep && keepWhole[roots[i]] === true;
+            // v3.20: a live text in an unticked layer gets its own layer (the rest of the layer stays together,
+            // in one layer above and one below it if needed: "Logo", "Logo 02")
+            var NL, whole = anyKeep && keepWhole[roots[i]] === true && item.typename !== "TextFrame";
             if (whole) {
                 if (lastKeepRoot === roots[i] && lastKeepLayer) NL = lastKeepLayer;    
-                else { NL = doc.layers.add(); NL.name = roots[i]; lastKeepLayer = NL; lastKeepRoot = roots[i]; stats.keptWhole = (stats.keptWhole || 0) + 1; madeLayers++; }
+                else {
+                    NL = doc.layers.add();
+                    keptParts[roots[i]] = (keptParts[roots[i]] || 0) + 1;
+                    NL.name = roots[i] + (keptParts[roots[i]] > 1 ? " " + pad(keptParts[roots[i]]) : "");
+                    lastKeepLayer = NL; lastKeepRoot = roots[i];
+                    if (keptParts[roots[i]] === 1) stats.keptWhole = (stats.keptWhole || 0) + 1;
+                    madeLayers++;
+                }
             } else {
                 NL = doc.layers.add();
                 NL.name = lnames[i];
@@ -1021,6 +1467,13 @@
 
         if (opts.growArt) growArtboard(doc, stats);
 
+        // v3.12: the white "M1 MATTE" layers are saved hidden (eye off), so the artboard looks like the original in
+        // Illustrator. After Effects imports them switched off; a hidden layer still works as a Track Matte (AE_Setup).
+        stats.mattesHidden = 0;
+        for (var mh = 0; mh < doc.layers.length; mh++) {
+            if (/^M\d+ MATTE /.test(doc.layers[mh].name)) { try { doc.layers[mh].visible = false; stats.mattesHidden++; } catch (eMH) {} }
+        }
+
         return stats;
     }
 
@@ -1041,116 +1494,138 @@
         return "{" + out.join(",") + "}";
     }
 
-    function collectTexts(doc) {
-        var out = [];
-        var ab = doc.artboards[0].artboardRect; 
-        for (var li = 0; li < doc.layers.length; li++) {
-            var L = doc.layers[li];
-            if (L.pageItems.length !== 1) continue;
-            var tf = L.pageItems[0];
-            if (tf.typename !== "TextFrame") continue;
-            var rec = { layer: L.name.replace(/ \[[a-z\-]+\]$/, ""), convert: true, reason: "" };
-            function no(why) { if (rec.convert) { rec.convert = false; rec.reason = why; } }
-            var kind = safe(function () { return tf.kind; }, null);
-            var ks = String(kind);
-            rec.kind = ks.indexOf("POINT") >= 0 ? "point" : (ks.indexOf("AREA") >= 0 ? "area" : "path");
-            if (rec.kind === "path") no("text on path");
-            if (rec.kind === "area") no("area type (paragraph): stays an image");
-            rec.contents = safe(function () { return tf.contents; }, "");
-            rec.opacity = tf.opacity;
+    // v3.7: one record per text in the format of AI_TextExport.jsx, so AE_TextFromAI.jsx (After Effects) rebuilds it
+    // as a LIVE text layer and switches off the vector layer of the same name. Only texts that sit alone on their own
+    // top-level layer are written; the rest stay vector, with the reason in "skipped".
+    function txtRGB(c) {
+        if (!c) return null;
+        try {
+            switch (c.typename) {
+                case "RGBColor": return [c.red / 255, c.green / 255, c.blue / 255];
+                case "CMYKColor":
+                    var k = c.black / 100;
+                    return [(1 - c.cyan / 100) * (1 - k), (1 - c.magenta / 100) * (1 - k), (1 - c.yellow / 100) * (1 - k)];
+                case "GrayColor": var g = 1 - c.gray / 100; return [g, g, g];
+                case "SpotColor":
+                    var b = txtRGB(c.spot.color), t = c.tint / 100;
+                    return b ? [1 - (1 - b[0]) * t, 1 - (1 - b[1]) * t, 1 - (1 - b[2]) * t] : null;
+                case "GradientColor": return txtRGB(c.gradient.gradientStops[0].color);
+                case "NoColor": return null;
+            }
+        } catch (e) {}
+        return null;
+    }
+    function txtGrad(c) {
+        try {
+            if (!c || c.typename !== "GradientColor") return null;
+            var s = [], gs = c.gradient.gradientStops;
+            for (var i = 0; i < gs.length; i++) s.push({ c: txtRGB(gs[i].color), at: gs[i].rampPoint / 100, op: gs[i].opacity / 100 });
+            return { type: String(c.gradient.type).indexOf("RADIAL") >= 0 ? "radial" : "linear", angle: c.angle, stops: s };
+        } catch (e) { return null; }
+    }
+    function txtStyle(a) {
+        return {
+            font: a.textFont.name, size: a.size, tracking: a.tracking,
+            leading: a.autoLeading ? null : a.leading, hscale: a.horizontalScale, vscale: a.verticalScale,
+            baseline: a.baselineShift, fill: txtRGB(a.fillColor), fillGrad: txtGrad(a.fillColor),
+            stroke: a.stroked ? txtRGB(a.strokeColor) : null, strokeWidth: a.stroked ? a.strokeWeight : 0
+        };
+    }
+    function txtSig(s) { return jsonStr([s.font, s.size, s.tracking, s.leading, s.hscale, s.vscale, s.baseline, s.fill, s.fillGrad, s.stroke, s.strokeWidth]); }
 
-            var chars = safe(function () { return tf.textRange.characters; }, null);
-            var first = null, mixed = false;
-            if (chars) {
-                var n = Math.min(chars.length, 600);
-                for (var ci = 0; ci < n; ci++) {
-                    if (/^\s$/.test(chars[ci].contents)) continue;
-                    var cur = safe(function () {
-                        var ca = chars[ci].characterAttributes;
-                        var fc = ca.fillColor;
-                        var o = { font: ca.textFont.name, size: ca.size, tracking: ca.tracking, autoLeading: ca.autoLeading, leading: ca.leading,
-                                  stroked: !!ca.stroked, ftype: fc.typename,
-                                  hScale: safe(function () { return ca.horizontalScale; }, 100), vScale: safe(function () { return ca.verticalScale; }, 100),
-                                  baseline: safe(function () { return ca.baselineShift; }, 0),
-                                  caps: String(safe(function () { return ca.capitalization; }, "")),
-                                  basePos: String(safe(function () { return ca.baselinePosition; }, "")),
-                                  underline: !!safe(function () { return ca.underline; }, false), strike: !!safe(function () { return ca.strikeThrough; }, false) };
-                        if (fc.typename === "RGBColor") o.fill = [Math.round(fc.red), Math.round(fc.green), Math.round(fc.blue)];
-                        o.sig = [o.font, Math.round(o.size * 100), Math.round(o.tracking), o.autoLeading ? "a" : Math.round(o.leading * 100), o.ftype, o.fill ? o.fill.join(",") : "",
-                                   Math.round(o.hScale), Math.round(o.vScale), Math.round(o.baseline * 100), o.caps, o.basePos, o.underline, o.strike].join("|");
-                        return o;
-                    }, null);
-                    if (!cur) { no("could not read its attributes"); break; }
-                    if (first === null) first = cur;
-                    else if (first.sig !== cur.sig) { mixed = true; break; }
+    function collectTexts(doc) {
+        var R = doc.artboards[0].artboardRect;   // [l, t, r, b], y up
+        var texts = [], skipped = [], li;
+        function skip(name, why) { skipped.push({ layer: name, reason: why }); }
+
+        // the same words on several layers = copies drawn for a look (extrusion, shadow, expanded fills): all stay vector
+        var count = {};
+        for (li = 0; li < doc.layers.length; li++) {
+            var L0 = doc.layers[li];
+            if (L0.pageItems.length === 1 && L0.pageItems[0].typename === "TextFrame") {
+                var k0 = trim(safe(function () { return L0.pageItems[0].contents; }, "")).toLowerCase();
+                count[k0] = (count[k0] || 0) + 1;
+            }
+        }
+
+        for (li = 0; li < doc.layers.length; li++) {
+            var L = doc.layers[li];
+            if (L.textFrames.length === 0) continue;
+            if (L.pageItems.length !== 1 || L.pageItems[0].typename !== "TextFrame" || L.layers.length) {
+                skip(L.name, L.textFrames.length + " text(s) share this layer with other objects (layer not split)");
+                continue;
+            }
+            var tf = L.pageItems[0];
+            progTick("text " + (texts.length + 1) + ": " + L.name);
+            var kind = String(safe(function () { return tf.kind; }, "")).replace("TextType.", "");
+            var text = safe(function () { return tf.contents; }, "");
+            if (!trim(text)) continue;
+            if (kind === "PATHTEXT") { skip(L.name, "type on a path"); continue; }
+            if (/ \[[a-z\-]+\]$/.test(L.name)) { skip(L.name, "blend mode (After Effects text would lose it)"); continue; }
+            if (count[trim(text).toLowerCase()] > 1) { skip(L.name, "same words on several layers (a drawn look): kept together as vector"); continue; }
+            var vb = safe(function () { return tf.visibleBounds; }, null), gb = safe(function () { return tf.geometricBounds; }, null);
+            if (vb && gb && Math.max(gb[0] - vb[0], vb[1] - gb[1], vb[2] - gb[2], gb[3] - vb[3]) > 1.5) {
+                skip(L.name, "effect on the text (e.g. a shadow)"); continue;
+            }
+
+            // anchor = baseline start of the first line. Area text: measured on a point-text copy, deleted again.
+            var anc = safe(function () { return tf.anchor; }, null), src = tf, tmp = null;
+            if (kind === "AREATEXT") {
+                try {
+                    tmp = tf.duplicate();
+                    var conv = tmp.convertAreaObjectToPointObject();
+                    if (conv) tmp = conv;
+                    src = tmp; anc = src.anchor;
+                } catch (eA) {}
+            }
+            if (!anc) { if (tmp) safe(function () { tmp.remove(); }); skip(L.name, "position could not be read"); continue; }
+            var just = "LEFT";
+            try { just = String(src.paragraphs[0].paragraphAttributes.justification).replace("Justification.", ""); } catch (eJ) {}
+            if (tmp) safe(function () { tmp.remove(); });
+
+            // runs of identical style
+            var runs = [], chars = safe(function () { return tf.textRange.characters; }, null);
+            if (chars && chars.length === text.length) {
+                var cur = null, curSig = "";
+                for (var c = 0; c < chars.length; c++) {
+                    if (c && c % 200 === 0) progTick("text " + (texts.length + 1) + ": " + L.name + " (" + c + " characters)");
+                    var st = safe(function () { return txtStyle(chars[c].characterAttributes); }, null);
+                    if (!st) continue;
+                    var sg = txtSig(st);
+                    if (cur && sg === curSig) cur.end = c + 1;
+                    else { cur = { start: c, end: c + 1, s: st }; curSig = sg; runs.push(cur); }
                 }
             }
-            if (mixed) no("mixed styles");
-            if (first === null) { no("empty text"); }
-            else {
-                rec.font = first.font; rec.size = first.size; rec.tracking = first.tracking;
-                rec.autoLeading = first.autoLeading; rec.leading = first.leading;
-                if (first.fill) rec.fill = first.fill; else no("fill is not plain RGB");
-                if (first.stroked) no("has a stroke");
-                rec.hScale = first.hScale; rec.vScale = first.vScale; rec.baseline = first.baseline;
-                rec.allCaps = first.caps.indexOf("ALLCAPS") >= 0;
-                if (first.caps.indexOf("SMALLCAPS") >= 0) no("small caps");
-                if (first.basePos.indexOf("SUPER") >= 0 || first.basePos.indexOf("SUB") >= 0) no("superscript/subscript");
-                if (first.underline) no("underline");
-                if (first.strike) no("strikethrough");
-            }
-            var just = safe(function () { return tf.textRange.paragraphAttributes.justification; }, Justification.LEFT);
-            var pa = safe(function () { return tf.textRange.paragraphs[0].paragraphAttributes; }, null);
-            if (pa) {
-                rec.spaceBefore = safe(function () { return pa.spaceBefore; }, 0);
-                rec.spaceAfter = safe(function () { return pa.spaceAfter; }, 0);
-                rec.firstLineIndent = safe(function () { return pa.firstLineIndent; }, 0);
-            }
-            var js = String(just);
-            var isFull = js.indexOf("FULL") >= 0;
-            rec.justify = (!isFull && js.indexOf("CENTER") >= 0) ? "center" : ((!isFull && js.indexOf("RIGHT") >= 0) ? "right" : "left");
-            if (isFull) no("full justify");
-
-            if (rec.kind === "point") {
-                var an = safe(function () { return tf.anchor; }, null);
-                if (an) { rec.x = an[0] - ab[0]; rec.y = ab[1] - an[1]; } else no("anchor not found");
-            } else if (rec.kind === "area") {
-                var gb = safe(function () { return tf.textPath.geometricBounds; }, null); // [l, t, r, b]
-                if (gb) { rec.x = gb[0] - ab[0]; rec.y = ab[1] - gb[1]; rec.w = gb[2] - gb[0]; rec.h = gb[1] - gb[3]; } else no("frame not found");
+            if (!runs.length) {
+                var s0 = safe(function () { return txtStyle(tf.textRange.characterAttributes); }, null);
+                if (!s0) { skip(L.name, "text style could not be read"); continue; }
+                runs.push({ start: 0, end: text.length, s: s0 });
             }
 
-            var vb = safe(function () { return tf.visibleBounds; }, null), gbt = safe(function () { return tf.geometricBounds; }, null);
-            if (vb && gbt) {
-                var grow = Math.max(gbt[0] - vb[0], vb[1] - gbt[1], vb[2] - gbt[2], gbt[3] - vb[3]);
-                if (grow > 1.5) no("effect on the text (e.g. a shadow)");
+            // matrix -> rotation, scale, slant (Illustrator is y-up)
+            var m = tf.matrix, a = m.mValueA, b = m.mValueB, cc = m.mValueC, d = m.mValueD;
+            var sx = Math.sqrt(a * a + b * b), th = Math.atan2(b, a), det = a * d - b * cc;
+            var sy = sx ? det / sx : 1, shear = (sx && sy) ? (a * cc + b * d) / (sx * sy) : 0;
 
-                rec.gx = gbt[0] - ab[0]; rec.gy = ab[1] - gbt[1]; rec.gw = gbt[2] - gbt[0]; rec.gh = gbt[1] - gbt[3];
-            }
-
-            var mx = safe(function () { return tf.matrix; }, null);
-            if (mx && (Math.abs(mx.mValueA - 1) > 0.001 || Math.abs(mx.mValueB) > 0.001 ||
-                       Math.abs(mx.mValueC) > 0.001 || Math.abs(mx.mValueD - 1) > 0.001)) {
-                no("rotated/skewed/scaled frame");
-            }
-            out.push(rec);
+            texts.push({
+                name: tf.name || "", layer: L.name, kind: kind, text: text, justify: just,
+                pos: [anc[0] - R[0], R[1] - anc[1]],
+                rotation: -th * 180 / Math.PI, scale: [sx * 100, Math.abs(sy) * 100],
+                skew: Math.atan(shear) * 180 / Math.PI, opacity: tf.opacity,
+                style: runs[0].s, runs: runs
+            });
         }
-
-        var cnt = {}, j;
-        for (j = 0; j < out.length; j++) { var key = trim(out[j].contents).toLowerCase(); cnt[key] = (cnt[key] || 0) + 1; }
-        for (j = 0; j < out.length; j++) {
-            if (cnt[trim(out[j].contents).toLowerCase()] > 1 && out[j].convert) {
-                out[j].convert = false;
-                out[j].reason = "copies of the same text (extrude/shadow): stays an image so they stay together";
-            }
-        }
-        return out;
+        return {
+            from: SCRIPT_NAME + " " + VERSION, file: doc.name, artboard: doc.artboards[0].name,
+            size: [R[2] - R[0], R[1] - R[3]], texts: texts, skipped: skipped
+        };
     }
 
-    function writeSidecar(aiFile, texts) {
+    function writeSidecar(aiFile, data) {
         var jf = new File(aiFile.fsName.replace(/\.ai$/i, "") + ".text.json");
         jf.encoding = "UTF-8";
         if (!jf.open("w")) return null;
-        jf.write(jsonStr({ version: 1, texts: texts }));
+        jf.write(jsonStr(data));
         jf.close();
         return jf;
     }
@@ -1166,15 +1641,18 @@
         var clipInfo = [];
         if (st.clipReleased) clipInfo.push(st.clipReleased + " artboard masks removed");
         if (st.bigKept) clipInfo.push(st.bigKept.length + " large background mask kept whole (" + st.bigKept.join(", ") + ")");
-        if (st.clipMatte) clipInfo.push(st.clipMatte + " masks as content + matte (M1, M2…: " + (st.matteInfo || []).join(", ") + ")");
-        if (st.keptWhole) clipInfo.push(st.keptWhole + " layer(s) kept whole (as you chose)");
+        if (st.clipMatte) clipInfo.push(st.clipMatte + " masks as content + matte (M1, M2…: " + (st.matteInfo || []).join(", ") + "; MATTE layers hidden)");
+        if (st.txtOwn) clipInfo.push(st.txtOwn + " text(s) moved out of a group to their own layer");
+        if (st.keptWhole) clipInfo.push(st.keptWhole + " layer(s) kept as one layer (unticked)");
+        if (st.wholeGroups) clipInfo.push(st.wholeGroups + " group(s) over " + SPLIT_LIMIT + " objects kept as one layer");
         if (st.grow) clipInfo.push("artboard " + st.compW + "x" + st.compH + " (frame " + st.frameW + "x" + st.frameH + " at " +
             st.grow[0] + "," + st.grow[1] + " px: guides + hidden layer FRAME)");
         return ("• " + outName + "  →  " + st.layers + " layers" +
             (st.blended ? ", " + st.blended + " with a blend mode (mode in the name, set it in AE)" : "") +
             (st.txtAlone ? ", " + st.txtAlone + " live text layers" : "") +
             (clipInfo.length ? "\n     " + clipInfo.join(", ") : "") +
-            (opts.writeJson && st.textsAll ? ", " + st.textsAll + " in .text.json (" + st.textsOk + " → text layers)" : "") +
+            (opts.writeJson && (st.textsLive || st.textsVector) ? "\n     .text.json: " + (st.textsLive || 0) + " text(s) for live text in AE" +
+                (st.textsVector ? ", " + st.textsVector + " stay vector (reasons in the file, \"skipped\")" : "") : "") +
             (extra.length ? "\n     deleted: " + extra.join(", ") : ""));
     }
 
@@ -1198,22 +1676,37 @@
         app.userInteractionLevel = UserInteractionLevel.DONTDISPLAYALERTS;
         var prevCS = safe(function () { return app.coordinateSystem; }, null);
         safe(function () { app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM; });
-        var warnings = [], st;
+        var warnings = [], st, cancelled = false;
         try {
             progOpen(1);
             progStep(0, decodeURI(src.name));
             st = prepArtboard(doc, 0, opts, warnings);
+            var tdata = opts.writeJson ? collectTexts(doc) : null;   // v3.7, before saving
             progTick("saving");
+            checkCancel();
             var so = new IllustratorSaveOptions();
             so.pdfCompatible = true;      
             so.compressed = true;
             so.embedICCProfile = false;
             so.saveMultipleArtboards = false;
             doc.saveAs(src, so);
+            if (tdata) {
+                st.textsLive = tdata.texts.length; st.textsVector = tdata.skipped.length;
+                if (!safe(function () { return writeSidecar(src, tdata); }, null)) warnings.push(decodeURI(src.name) + ": .text.json was not written (folder permissions?).");
+            }
+        } catch (e) {
+            if (!isCancel(e)) throw e;
+            cancelled = true;                                        
+            try { doc.close(SaveOptions.DONOTSAVECHANGES); } catch (e2) {}
+            try { app.open(src); } catch (e3) {}
         } finally {
             progClose();
             app.userInteractionLevel = prevUIL;
             if (prevCS !== null) safe(function () { app.coordinateSystem = prevCS; });
+        }
+        if (cancelled) {
+            return { message: "Stopped. The file was not changed:\n" + src.fsName +
+                (backup ? "\n\n(The backup copy is identical to the original.)" : ""), outFiles: [], outFolder: src.parent, inPlace: true, cancelled: true };
         }
         var msg = "Done! Saved in the same file:\n" + src.fsName + "\n\n" + reportLine(decodeURI(src.name), st, opts) +
             (backup ? "\n\nCopy of the original: " + backup.fsName : "");
@@ -1246,12 +1739,15 @@
         var abNames = [];
         var outFiles = [];
         var splitDir = null, splitFiles = null;
+        var openDoc = null, cancelled = false, N = 0, used = null, lineAt = null, fileAt = null;              
         try {
             var d0 = app.open(tmp);
+            openDoc = d0;
             for (var a = 0; a < d0.artboards.length; a++) abNames.push(d0.artboards[a].name);
             var miss = missingLinks(d0);
             if (miss.length) warnings.push(miss.length + " linked images are missing and may come out blank: " + miss.join(", ") + ". Relink (Links panel) or Embed them and run again.");
-            var N = abNames.length, multi = N > 1;
+            N = abNames.length;
+            var multi = N > 1;
             progOpen(N + 1);
 
             if (multi) {
@@ -1284,14 +1780,17 @@
                 }, null);
             }
             d0.close(SaveOptions.DONOTSAVECHANGES);
+            openDoc = null;
 
-            var used = {}, lineAt = [], fileAt = [];
+            used = {}; lineAt = []; fileAt = [];
             for (var i = 0; i < N; i++) {
                 var d, st, idx = i, q;
+                if (opts.keepByAb) opts.keepWhole = opts.keepByAb[i] || [];   // v3.16: layers kept whole on THIS artboard
                 if (splitFiles) {
                     progStep(i + 1, "artboard " + (i + 1) + " / " + N + "  \u00B7  " + decodeURI(splitFiles[i].name));
                     progTick("opening");
                     d = app.open(splitFiles[i]);
+                    openDoc = d;
                     var nm = d.artboards.length ? d.artboards[0].name : "";
                     idx = i;                                         
                     var abI = 0;
@@ -1301,9 +1800,10 @@
                     progStep(i + 1, "artboard " + (i + 1) + " / " + N + "  \u00B7  " + abNames[i]);
                     progTick("opening the copy");
                     d = app.open(tmp);
+                    openDoc = d;
                     st = prepArtboard(d, i, opts, warnings);
                 }
-                var texts = opts.writeJson ? collectTexts(d) : [];
+                var tdata = opts.writeJson ? collectTexts(d) : null;   // before saving: the area-text copies are deleted again
 
                 var room = MAX_FILE - outFolder.fsName.length - 1;   
                 var outName = fitName(baseName(src), multi ? pad(idx + 1) : "", multi ? fileSafe(abNames[idx]) : "", room);
@@ -1314,20 +1814,26 @@
                 so.embedICCProfile = false;
                 so.saveMultipleArtboards = false;
                 progTick("saving " + outName);
+                checkCancel();                                       
                 d.saveAs(f, so);
                 fileAt[idx] = f;
                 d.close(SaveOptions.DONOTSAVECHANGES);
-
-                if (opts.writeJson) {
-                    if (texts.length) { st.textsOk = 0; for (var ti = 0; ti < texts.length; ti++) if (texts[ti].convert) st.textsOk++; st.textsAll = texts.length; }
-                    var jw = safe(function () { return writeSidecar(f, texts); }, null);
+                openDoc = null;
+                // v3.7: .text.json for AE_TextFromAI (live text in After Effects), only when asked
+                if (tdata) {
+                    st.textsLive = tdata.texts.length; st.textsVector = tdata.skipped.length;
+                    var jw = safe(function () { return writeSidecar(f, tdata); }, null);
                     if (!jw) warnings.push(outName + ": .text.json was not written (folder permissions?).");
                 }
 
                 lineAt[idx] = reportLine(outName, st, opts);
             }
-            for (i = 0; i < N; i++) { if (lineAt[i]) lines.push(lineAt[i]); if (fileAt[i]) outFiles.push(fileAt[i]); }
+        } catch (e) {
+            if (!isCancel(e)) throw e;
+            cancelled = true;
         } finally {
+            if (openDoc) { try { openDoc.close(SaveOptions.DONOTSAVECHANGES); } catch (e4) {} openDoc = null; }
+            if (lineAt) for (var li = 0; li < N; li++) { if (lineAt[li]) lines.push(lineAt[li]); if (fileAt[li]) outFiles.push(fileAt[li]); }
             progClose();
             if (splitDir) safe(function () {
                 var fs = splitDir.getFiles();
@@ -1339,9 +1845,12 @@
             safe(function () { tmp.remove(); });
         }
 
-        var msg = "Done! " + lines.length + " files in the folder:\n" + outFolder.fsName + "\n\n" + lines.join("\n");
+        var msg = cancelled
+            ? "Stopped. " + outFiles.length + " of " + N + " artboards are done, in the folder:\n" + outFolder.fsName +
+              "\n(the rest were not processed; the original is unchanged)\n\n" + lines.join("\n")
+            : "Done! " + lines.length + " files in the folder:\n" + outFolder.fsName + "\n\n" + lines.join("\n");
         if (warnings.length) msg += "\n\nCheck:\n- " + warnings.join("\n- ");
-        return { message: msg, files: lines.length, outFiles: outFiles, warnings: warnings, outFolder: outFolder };
+        return { message: msg, files: lines.length, outFiles: outFiles, warnings: warnings, outFolder: outFolder, cancelled: cancelled };
     }
 
     $.global.AI2AE = { processFile: processFile, version: VERSION };
@@ -1351,7 +1860,13 @@
         var dir = new Folder(dirPath);
         if (!dir.exists) throw new Error("The folder does not exist: " + dirPath);
         var all = dir.getFiles("*.ai"), names = [], files = [], skipped = [], i, j;
-        for (i = 0; i < all.length; i++) if (all[i] instanceof File) names.push(decodeURI(all[i].name));
+        // results (*_AE.ai) and temp files are left out of the "full file" test: with the output in the same folder (v3.8)
+        // "X_AE.ai" would otherwise make "X.ai" look like the full storyboard
+        for (i = 0; i < all.length; i++) {
+            if (!(all[i] instanceof File)) continue;
+            var n0 = decodeURI(all[i].name);
+            if (n0.indexOf(".ai2ae") !== 0 && !/_AE\.ai$/i.test(n0)) names.push(n0);
+        }
         for (i = 0; i < all.length; i++) {
             if (!(all[i] instanceof File)) continue;
             var nm = decodeURI(all[i].name), base = nm.replace(/\.ai$/i, "");
@@ -1363,7 +1878,7 @@
         }
         if (!files.length) throw new Error("No .ai files to process in the folder:\n" + dir.fsName);
         files.sort(function (a, b) { var x = decodeURI(a.name).toLowerCase(), y = decodeURI(b.name).toLowerCase(); return x < y ? -1 : (x > y ? 1 : 0); });
-        var lines = [], warnings = [], outFiles = [], outFolder = null;
+        var lines = [], warnings = [], outFiles = [], outFolder = null, stoppedAt = -1;
         for (i = 0; i < files.length; i++) {
             BATCH = "file " + (i + 1) + " / " + files.length + "  \u00B7  ";
             try {
@@ -1373,16 +1888,21 @@
                 lines.push(body.length > 1 ? body[1].split("\nCheck:")[0] : decodeURI(files[i].name));
                 for (j = 0; j < res.warnings.length; j++) warnings.push(decodeURI(files[i].name) + ": " + res.warnings[j]);
                 for (j = 0; j < res.outFiles.length; j++) outFiles.push(res.outFiles[j]);
+                if (res.cancelled) { stoppedAt = i; break; }
             } catch (e) {
+                if (isCancel(e)) { stoppedAt = i; break; }
                 warnings.push(decodeURI(files[i].name) + ": " + e.message);
             }
         }
         BATCH = "";
-        var msg = "Done! " + outFiles.length + " files from " + files.length + " artboards in the folder:\n" +
+        var msg = (stoppedAt >= 0
+            ? "Stopped at file " + (stoppedAt + 1) + " / " + files.length + " (" + decodeURI(files[stoppedAt].name) + "). " +
+              outFiles.length + " files done, in the folder:\n"
+            : "Done! " + outFiles.length + " files from " + files.length + " artboards in the folder:\n") +
             (outFolder ? outFolder.fsName : opts.outPath) + "\n\n" + lines.join("\n");
         if (skipped.length) msg += "\n\nSkipped: " + skipped.join(", ");
         if (warnings.length) msg += "\n\nCheck:\n- " + warnings.join("\n- ");
-        return { message: msg, outFiles: outFiles, outFolder: outFolder || new Folder(opts.outPath) };
+        return { message: msg, outFiles: outFiles, outFolder: outFolder || new Folder(opts.outPath), cancelled: stoppedAt >= 0 };
     }
 
     function main() {
@@ -1392,8 +1912,11 @@
             src = safe(function () { return doc.fullName; }, null);
             if (!src || !src.exists) { doc = null; src = null; }   
         }
+        if (!doc) { alert("Open the storyboard (.ai) in Illustrator and save it, then run the script again.", SCRIPT_NAME); return; }
+        var wasSaved = doc.saved;                    // v3.21: the preview switches the active artboard for a moment
         var opts = showDialog(doc, src);
         if (!opts) return;
+        CANCEL = false;
 
         try {
             var res;
@@ -1405,14 +1928,19 @@
                 return;                                              
             } else {
                 if (!doc) { alert("Open and save the storyboard first, or choose a folder.", SCRIPT_NAME); return; }
-                if (!doc.saved && !confirm("The file has unsaved changes. The last saved version will be used. Continue?")) return;
+                if (!wasSaved) {                                     // v3.15 (v3.21: state before the dialog): offer to save instead of using the old version
+                    if (!confirm("Your file has unsaved changes.\n\nSave it now and continue?", false, SCRIPT_NAME)) return;
+                    doc.save();
+                }
                 var miss = missingLinks(doc);
                 if (miss.length && !confirm("Missing: " + miss.length + " linked images:\n" + miss.slice(0, 8).join("\n") +
                     (miss.length > 8 ? "\n…" : "") + "\n\nThey may come out blank in the AE files. Relink or Embed them first.\nContinue anyway?")) return;
                 res = processFile(src, opts);
             }
-            alert(res.message, SCRIPT_NAME);
-            if (opts.openResults && res.outFiles.length) {
+            alert(res.message + (res.cancelled || !res.outFiles.length ? "" :
+                "\n\nNEXT, IN AFTER EFFECTS\n1. File > Import > File\u2026 > pick the _AE.ai files > Import As: Composition \u2013 Retain Layer Sizes.\n" +
+                (opts.writeJson ? "2. Open each comp and run AE_TextFromAI (editable text).\n3. Run AE_Setup (blend modes, mattes, frame).\n" : "2. Run AE_Setup (blend modes, mattes, frame).\n")), SCRIPT_NAME);
+            if (opts.openResults && res.outFiles.length && res.outFiles.length <= 10 && !res.cancelled) {
 
                 for (var k = res.outFiles.length - 1; k >= 0; k--) {
                     var ff = res.outFiles[k];

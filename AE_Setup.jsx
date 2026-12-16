@@ -1,6 +1,6 @@
 //@target aftereffects
 /*
-    AE Setup  v1.3  ·  After Effects script by Panos Lambrakis (panlamb.github.io/portfolio)
+    AE Setup  v1.4  ·  After Effects script by Panos Lambrakis (panlamb.github.io/portfolio)
 
     One click after you import the files made by AI_to_AE_Prep (Illustrator).
     Works on the comps selected in the Project panel; with none selected, on the comp open in the viewer.
@@ -20,6 +20,7 @@
 */
 (function () {
     var SCRIPT_NAME = "AE Setup";
+    var VERSION = "1.4";
 
     var MODES = {
         "multiply": BlendingMode.MULTIPLY, "screen": BlendingMode.SCREEN, "overlay": BlendingMode.OVERLAY,
@@ -258,7 +259,7 @@
     }
 
     function showDialog(n) {
-        var w = new Window("dialog", SCRIPT_NAME);
+        var w = new Window("dialog", SCRIPT_NAME + "  v" + VERSION);
         w.orientation = "column";
         w.alignChildren = "left";
         w.add("statictext", undefined, n + " comp(s)");
