@@ -1,4 +1,4 @@
-AI → AE PREP · GUIDE
+AI_to_AE_Prep v3.21 · Illustrator · splits a storyboard into clean, one-object-per-layer .ai files for After Effects
 Illustrator script by Panos Lambrakis · panlamb.github.io/portfolio/tools/
 ==========================================================================
 
@@ -12,8 +12,8 @@ AI_to_AE_Prep fixes the file before you import it. For every artboard it saves a
 every object sits on its own layer, with a readable name, in the original stacking order.
 In After Effects each object is then its own layer, ready to animate.
 
-Your original storyboard is never changed: the script works on copies. (In "In the same file" mode it saves over the
-file you opened, and keeps a copy of it first.)
+Your original storyboard is never changed: the script works on copies and saves new files named <name>_AE.ai next
+to it.
 
 
 INSTALL
@@ -27,68 +27,115 @@ Keep it:    copy AI_to_AE_Prep.jsx into
 
 HOW TO USE
 ----------
-Small storyboards (new files, one per artboard)
+Whole storyboard
 1. Open the storyboard in Illustrator and save it.
-2. File > Scripts > AI_to_AE_Prep > Source: "The open file, NEW FILES".
-3. Check the options (defaults are fine for most files) and press OK.
-4. In After Effects: File > Import > the new .ai files, Import As: Composition – Retain Layer Sizes.
+2. File > Scripts > AI_to_AE_Prep > in card 2 check the ticks (ticked = split, unticked = one layer) > Prepare for After Effects.
+3. One file per artboard is saved next to it: <file>_01_<artboard>_AE.ai, <file>_02_…
+4. In After Effects: File > Import > the _AE files, Import As: Composition – Retain Layer Sizes.
 
-Large storyboards (recommended): split by hand, then "In the same file"
+Large storyboards (recommended): split by hand first
 1. File > Save As… > Illustrator (.ai) > tick "Save each artboard to a separate file" (All). Illustrator saves one
    file per artboard.
-2. Open the file of one artboard.
-3. File > Scripts > AI_to_AE_Prep > Source: "The open file, IN THE SAME FILE" (pre-selected when the file has one
-   artboard) > OK. The result is saved over that file and stays open. With "keep a copy" (on by default) the
-   original goes to a "_before AI2AE" folder next to it.
-4. Next file.
-Or: Source "All .ai files in a folder" processes every artboard file of a folder in one run, into an "AE" folder
-(it skips the full storyboard file Illustrator saves next to them).
+2. Open one artboard file and run the script: <file>_AE.ai is saved next to it. Next file.
 
-A progress window shows the artboard, the step and the time while the script works.
+Live text in After Effects (optional, with AE_TextFromAI)
+After Effects imports Illustrator text as vector shapes: you cannot retype a word or change the font in AE.
+1. Tick "Editable text in After Effects" (card 3). Run as usual.
+2. In After Effects import the .ai (Composition – Retain Layer Sizes) and open its comp.
+3. File > Scripts > Run Script File… > AE_TextFromAI.jsx > pick the .text.json next to the .ai.
+   Every text that sits alone on its own layer becomes a live After Effects text layer in the same place (font,
+   size, tracking, leading, colours, stroke, alignment, rotation, scale, slant, two colours in one line on AE 24.3+).
+   The vector layer of the same name is switched off, not deleted: turn it on to compare.
+4. Run AE_Setup AFTER AE_TextFromAI: AE_Setup crops the comp to the frame and moves the new text layers with it.
+Texts that stay vector (and why) are listed in the report and under "skipped" in the .text.json: a text sharing a
+layer that you chose not to split, type on a path, a text with an effect (e.g. a shadow) or a blend mode, and the
+same words on several layers (copies drawn for an extrusion or shadow look, kept together).
+
+PROGRESS AND STOP
+While the script works, a progress window shows: the file / artboard it is on and the percentage (top line), a bar,
+and the elapsed time with the current step (bottom line).
+To stop: press and hold the Esc key for about a second. (There is no Stop button: Illustrator does not pass
+clicks to that window while the script works.)
+- The script stops at the next check point (several times a second), not in the middle of one Illustrator command.
+  A single long command (expanding a heavy effect, saving a big file) finishes first, then it stops.
+- This file: artboards already saved stay done and listed in the report; the artboard in progress is closed
+  without saving; the rest are not processed. The original is untouched.
+- One step cannot be stopped in the middle: "expand: N objects in one step". Esc works right after it.
 
 
 THE DIALOG
 ----------
-The dialog remembers your last choices (ticks, mask option, artboard option). The first time, the defaults below
-apply. Settings live in AI_to_AE_Prep_settings.txt in your user settings folder (Windows: %APPDATA%); delete it to
-reset. The output folder is not remembered: it depends on the file.
+A title, three numbered cards and the buttons. Everything else always runs the same way (see below). The dialog
+remembers the "Editable text" tick and the layer names you kept in one piece. Settings live in
+AI_to_AE_Prep_settings.txt in your user settings folder (Windows: %APPDATA%); delete it to reset.
 
-Clean-up (all on, except outlines)
-- Convert to RGB.
-- Delete hidden items, guides, stray points, empty layers/groups.
-- Delete everything outside the artboard.
-- Break link to symbols.
-- Expand appearance / effects / brushes (not text).
-- Create outlines from text. Default: OFF, text stays live.
+1  Your file
+- The open, saved .ai, how many artboards it has and how many files you will get (one per artboard).
+- The grey line says where they go: always next to the original, names ending in "_AE". Only if that folder's path
+  is too long for Windows, a "<file name>_AE" folder on the Desktop is used (the line says so).
+- With no file open (or never saved) the script says so and stops. Unsaved changes: it offers to save first.
 
-Layers to split
-- A list of the file's layers, all selected. Selected layers: every object becomes its own layer (as always).
-  Layers NOT selected stay whole: one layer each, with its own name (one layer in After Effects). They are still
-  cleaned (outside the artboard, expand…), just not split. Ctrl+click to add or remove one, Shift+click for a run,
-  "All" / "None".
+2  How should each layer come out?
+- The split works like Illustrator's Release to Layers (Sequence), two levels at most:
+    level 1  each object of a ticked layer becomes its own layer in After Effects;
+    level 2  a group (or sublayer) among them opens once more, only if it has up to 10 objects;
+    deeper   never: groups below stay groups, exactly as drawn. Split them further by hand in AE if you need to.
+  A group with more than 10 objects stays ONE layer (e.g. a detailed illustration of 2,000 paths).
+- One check box per layer. Ticked = split as above. Unticked = the whole layer is ONE layer in After Effects, with
+  its own name, exactly as drawn (groups stay groups, clipping masks stay masks). It is still cleaned (outside the
+  artboard, expand…), just not split.
+- Live texts always get their own layer, even inside a group that stays a group or in an unticked layer (they move
+  just above that piece; the picture does not change unless something was drawn over the text). Not out of a
+  clipping mask: the mask cuts them there. If an unticked layer has a text between its objects, it comes out as
+  "Logo", the text, "Logo 02", to keep the stacking order.
+- Preview (right): a picture of the artboard with boxes on it. Blue = gets its own layer in After Effects, grey =
+  stays one layer, orange = the layer you clicked last. It updates as you tick and when you pick another artboard.
+- Next to each layer: what you get, e.g. "→ 6 layers" (ticked), "→ 1 layer (34 objects)" (unticked) or
+  "→ 1 layer + 2 texts". Under the
+  list: about how many layers this artboard gives in After Effects. It updates as you tick.
+- Default: layers with up to 10 objects on the artboard are ticked, layers with more are unticked. A small layer you
+  unticked last time starts unticked again in the next file when it has the same name (upper/lower case ignored);
+  the grey line says which. "Tick all" / "Untick all" change every artboard.
+- Files with several artboards: pick the artboard in the "Artboard" drop-down. Each artboard lists only the layers
+  that have something on it, and keeps its own ticks. "Same ticks on all artboards" copies the ticks of the artboard
+  you see to every artboard that has those layers.
+- An artboard with more than 30 layers shows a list instead: selected = split; Ctrl+click (Cmd+click on Mac) to change.
+- Hover over a box for a short explanation.
 
-Layers
-- Prefix each layer name with its original layer/group. Example: "Layer 1 / Logo / shape".
-- Blend modes: own layer, mode in the name, e.g. "glow [screen]".
+3  Extras (optional)
+- Editable text in After Effects. Default: off. Writes <file>_AE.text.json next to each result. See "Live text in
+  After Effects" under HOW TO USE. Leave it off if you do not use AE_TextFromAI.
 
-Clipping masks (for motion in AE)
-- Artboard-sized masks: removed (the comp already crops there). Default.
-  "Artboard-sized" also covers masks a little inside or outside the artboard (up to 1.5% per side, bleed) and
-  rectangles with extra points or rounded corners.
-- As above + every other mask becomes two layers, for a Track Matte in AE:
-      "M1 MATTE · window"                           the mask shape, white, right above
+Buttons
+- Help: opens this guide (it must sit next to the script).
+- Cancel: closes without changing anything.
+- Prepare for After Effects (or Enter): runs. When done, up to 10 results open in Illustrator (more: the folder opens)
+  and the message ends with the next steps in After Effects.
+
+Clean-up (always)
+The script always converts to RGB, deletes hidden items, guides, stray points and empty layers/groups, deletes
+everything outside the artboard, breaks links to symbols and expands appearance / effects / brushes (not text).
+Details in WHAT HAPPENS TO EACH ARTBOARD.
+
+Layers (always, no options since 3.11)
+- Each layer name starts with its original layer/group. Example: "Layer 1 / Logo / shape".
+- Anything with a blend mode gets its own layer, with the mode in the name, e.g. "glow [screen]".
+- Text is never outlined: it stays live text.
+
+Clipping masks (always, no options since 3.12)
+- Artboard-sized masks are removed (the comp already crops there). "Artboard-sized" also covers masks a little
+  inside or outside the artboard (up to 1.5% per side, bleed) and rectangles with extra points or rounded corners.
+- Every other mask that gets its own layer (on a ticked layer, level 1 or 2) becomes two layers, for a Track Matte
+  in AE (a mask inside a group that stays a group, or in an unticked layer, stays a normal mask):
+      "M1 MATTE · window"                           the mask shape, white, right above, HIDDEN (eye off)
       "M1 window · content → Alpha Matte: M1 MATTE" what was inside, as ONE layer
-  In Illustrator the white MATTE covers the content: that is expected. In After Effects set the content's Track
-  Matte to the MATTE layer (AE_Setup, out 24 Nov, does it for every pair in one click).
+  The MATTE layer is saved hidden, so the artboard does not show white shapes. The content shows uncropped in
+  Illustrator until the matte is applied in After Effects: AE_Setup sets every pair's Track Matte in one click
+  (a hidden layer still works as a matte).
   A mask that covers more than 80% of the artboard (e.g. a background photo cropped just above a footer) stays
   whole: it is the picture's frame, not a window to animate.
-- No change: all clipping groups stay whole.
-- Artboard grows to the background that sticks out (for zoom out / pan). Default: off. See step 14.
+- The artboard grows to the background that sticks out (for zoom out / pan). See step 14.
 
-Output
-- Output folder. Default: a new folder "<file name>_AE" inside the original file's folder, always.
-- Open the new files in Illustrator when done. Default: on.
-- Write .text.json (for AE_Finish). Default: off. Not needed.
 
 
 WHAT HAPPENS TO EACH ARTBOARD
@@ -103,31 +150,42 @@ WHAT HAPPENS TO EACH ARTBOARD
     Clipping groups count by their mask, not by the hidden artwork. Objects that cross the edge stay whole.
 7.  Text sitting at the top of a rectangular clipping group, not cut by the mask, moves just above the
     group, so it gets its own layer and nothing changes on screen.
-8.  Clipping masks: handled as chosen above.
+8.  Clipping masks: handled as described above (MATTE layers hidden).
 9.  Groups with their own effect (e.g. a drop shadow on a group) are expanded first, then split:
-    the shadow gets its own layer, the content its own layers. The shadow is not lost.
-10. Expand appearance, one object at a time (not text, not placed images).
-11. One object = one top-level layer, in the original stacking order. Clipping groups and matte contents
-    stay whole. Group/layer opacity is multiplied into the object, so the picture does not change.
+    the shadow gets its own layer, the content its own layers (one level). The shadow is not lost.
+10. Expand appearance (not text, not placed images): named objects and groups with an effect one at a time, all
+    other objects together in one step.
+11. One object = one top-level layer, in the original stacking order, by the two-level rule of card 2. Clipping
+    groups and matte contents stay whole. Group/layer opacity is multiplied into the object, so the picture does not change.
 12. Layer names: the object's name if it has one, otherwise "txt <first words>", "img <file>", "shape",
     "compound", "clipgroup". Duplicates get numbers. [ ] in names become ( ).
-13. Blend modes: anything with a blend mode gets its own layer, keeps its mode in Illustrator and gets the
+13. Blend modes: an object with a blend mode that gets its own layer keeps its mode in Illustrator and gets the
     mode at the end of its name, e.g. "glow [screen]". After Effects does not read blend modes from
     Illustrator objects, so set it in AE (AE_Setup does it for you).
-14. Artboard to the background (only when ticked): After Effects crops every layer at the artboard. The artboard
+14. Artboard to the background: After Effects crops every layer at the artboard. The artboard
     grows as far as anything sticks out, on each side as needed (not symmetric, no limit). The original frame stays
     as guides (locked layer "frame · guides") and as a hidden layer
     "FRAME 768x512 @0,200 · the frame: Composition Settings 768x512" (@x,y = where the frame starts in the new
     artboard, in px). AE_Setup reads it and sets the comp to exactly that frame, keeping the overflow for zoom out.
 15. Saved as .ai with PDF compatibility (After Effects needs it to read the layers).
-    Name: <original>_01_<artboard name>.ai, or <original>_AE.ai for a single artboard.
+    Name: <original>_01_<artboard name>_AE.ai (01 = artboard number), or <original>_AE.ai for a single artboard.
+    Running again overwrites the earlier _AE files of the same name; the original is never overwritten.
 
 
 THE REPORT
 ----------
 Per file: number of layers, blend modes, live text layers, masks removed or split, artboard growth, and what
-was deleted. Warnings for missing linked images, objects that could not be moved (layer "⚠ leftovers"),
+was deleted. With "Editable text" ticked: ".text.json: N text(s) for live text in AE, M stay vector".
+Warnings for missing linked images, objects that could not be moved (layer "⚠ leftovers"),
 blend modes on both group and object, and layers that mix objects and sublayers.
+
+
+UNDO AND SAFETY
+---------------
+- The original is never touched: the script works on a hidden copy next to it (.ai2ae_tmp_…, deleted at the end)
+  and writes new _AE files. Running again overwrites the earlier _AE files of the same name. Nothing to undo.
+- Edit > Undo cannot undo a run (the script saves and closes documents).
+- Stop (above) never leaves a half-processed file saved.
 
 
 LIMITS
@@ -135,25 +193,80 @@ LIMITS
 - An effect applied to a whole LAYER (targeting the layer's circle in the Layers panel) cannot be read by
   any script and is lost. Drag the effect from the layer onto a group before running.
 - Outlined text cannot become text again.
+- Live text (.text.json): Illustrator text effects, gradients (first colour used, stops in the layer comment),
+  type on a path and text that shares a layer are not rebuilt as After Effects text.
 - Zoom-out room exists only if the artwork is bigger than the artboard. Ask for background images with 10–15% extra.
-- Windows limits paths (folders under 248, files under 260 characters). Deep OneDrive folders can hit it. The output
-  folder still goes next to the original: names get shorter instead, first the folder's (down to "AE"), then the
-  artboard's, then the file's; the _01, _02 number always stays. Only if even "AE" does not fit, the folder goes to
-  the Desktop. "Change…" picks any other folder.
+- Windows limits paths (folders under 248, files under 260 characters). Deep OneDrive folders can hit it. The results
+  still go next to the original: names get shorter instead, first the artboard's, then the file's; the _01, _02
+  number and "_AE" always stay. Only if the folder itself leaves no room, a folder on the Desktop is used.
+
+
+TROUBLESHOOTING
+---------------
+- "The output folder path is too long for Windows" → move the file to a shorter folder (e.g. D:\Jobs) and run again.
+- "Could not create the folder" → no permission, or OneDrive has not synced. Move the file to a local folder.
+- "Open the storyboard (.ai) … and save it" → no file is open, or it was never saved. Save it first.
+- Missing linked images warning → relink or Embed in the Links panel, then run again; otherwise they come out empty.
+- Illustrator shows "Not Responding" → the script is still working inside one long Illustrator command; wait. The
+  progress window refreshes between commands.
+- Esc does not stop it at once → keep holding it for a second. If even that does not react, the script is inside one
+  long command: it stops right after it.
+- An effect disappeared → it was applied to a whole layer (see LIMITS); move it onto a group and run again.
+- A ".text.json could not be written" warning → no write permission in the output folder.
+- A text did not become live in AE → it is listed under "skipped" in the .text.json with the reason. Most often its
+  layer was ticked in card 2 (kept in one piece): untick it and run again.
+- Live text sits in the wrong place in AE → AE_TextFromAI ran after AE_Setup. Undo both, run AE_TextFromAI first.
+- Live text shows a different font → the font is not installed on this computer; AE_TextFromAI lists it. Activate it
+  and run AE_TextFromAI again.
+- Layer "⚠ leftovers" in the result → objects the script could not move; check them by hand.
+
+
+VERSION HISTORY
+---------------
+3.21 Preview picture fixed (3.20 showed only the boxes on Windows): exported PNG, capture as fallback.
+3.20 Preview of the artboard in card 2 (blue = own layer, grey = one layer, orange = last clicked); every live text
+     gets its own layer, also in groups that stay groups and in unticked layers.
+3.19 Simpler split like Release to Layers (Sequence): two levels at most, groups over 10 objects stay one layer;
+     card 2 = ticked split / unticked one layer, with "→ N layers" per layer; big-groups list removed.
+3.18 Layers and big groups kept in one piece stay as drawn: groups stay groups, clipping masks stay masks.
+3.17 Big groups (over 50 objects) listed per artboard, kept as one layer by default.
+3.16 Keep in one piece per artboard (drop-down, only that artboard's layers); much faster expand on detailed
+     artwork (one command for all plain objects); no Stop button, hold Esc (read on every step).
+3.15 Friendlier dialog: title, three numbered cards, help lines and tooltips, Help button, "Prepare for After
+     Effects"; offers to save unsaved changes; the Done message lists the next steps in After Effects.
+3.14 Folder mode removed: the script works on the open file only.
+3.13 Source and Output merged into one "Files" panel; results always next to the source. Removed "In the same file"
+     (and its backup), the output folder field and "Open the new files" (up to 10 open by themselves).
+3.12 No Clipping masks panel: M pairs and artboard growth always; MATTE layers saved hidden.
+3.11 No Layers panel: prefix and blend-mode layers always; text never outlined.
+3.10 Simpler dialog: no Clean-up panel (those steps always run); "Create outlines from text" moved to Layers.
+3.9  "Keep whole" check boxes: tick the layers that must not be split (logos, legals); ticks remembered by name.
+3.8  Results saved in the source file's own folder by default, names end in "_AE" (<file>_01_<artboard>_AE.ai);
+     folder mode saves next to the files.
+3.7  Whole interface in English (backup folder now "_before AI2AE"). "Write .text.json" now feeds AE_TextFromAI
+     for live, editable text in After Effects; texts that stay vector are listed with the reason.
+3.6  Stop button and Esc to stop a run safely; percentage in the progress window.
+3.5  "In the same file" mode (saves over the open file, backup in "_before AI2AE"); choose which layers are split.
+3.4  "All .ai files in a folder" mode.
+3.3  Split one artboard per Illustrator command, with progress in between.
+3.2  Much faster on big storyboards (Illustrator's own "Save each artboard" first, then one small file at a time).
+3.1  Progress window; Windows no longer shows "Not Responding" on big storyboards.
+3.0  "Artboard to the background" (grows to cover overflow); FRAME layer and guides for AE_Setup; shorter names on long paths.
+2.9  Zoom-out margin default 0.
+2.8  Masks covering more than 80% of the artboard stay whole.
+2.7  Artboard-sized masks removed whatever their shape; mask size and type in the report.
+Earlier versions: first public builds of the layer split, blend modes and masks.
 
 
 NEXT
 ----
 AE_Setup (After Effects) finishes the job after import: blend modes from the [tags], track mattes from the
 M1/M2 pairs, anchor points to each object's centre, comp back to its frame. Released on
-panlamb.github.io/portfolio/tools/ · how the two work together: Prep_and_Setup_WORKFLOW.txt
+panlamb.github.io/portfolio/tools/
 
 
 TERMS
 -----
 Free to use in personal and commercial projects. Provided as is, without warranty: keep a copy of your files.
 Please don't resell or re-upload the script; link to panlamb.github.io/portfolio/tools/ instead.
-Found a bug, or it does not work? Email panos.lambrakis@gmail.com with: the script and version, your
-After Effects / Illustrator version and Windows or Mac, what you did, what you expected, what happened, and
-screenshots (the error or the report, the Layers panel, the dialog settings).
 Questions or commissions: panos.lambrakis@gmail.com

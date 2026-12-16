@@ -8,14 +8,15 @@ Each one removes a repetitive step from real motion-design jobs. Only versions t
 
 ### Illustrator → After Effects workflow
 
-#### AI → AE Prep (`AI_to_AE_Prep.jsx`) · Illustrator · v3.5
-Turns an Illustrator storyboard into files After Effects can animate: one file per artboard, every object on its own
-layer in the original stacking order, ready for *File > Import > Composition – Retain Layer Sizes*.
+#### AI → AE Prep (`AI_to_AE_Prep.jsx`) · Illustrator · v3.21
+Turns an Illustrator storyboard into files After Effects can animate: one file per artboard, objects on their own
+layers in the original stacking order, ready for *File > Import > Composition – Retain Layer Sizes*. One tick per
+layer chooses what splits; a preview of each artboard shows the result before you run.
 Guide: [`guides/AI_to_AE_Prep_GUIDE.txt`](guides/AI_to_AE_Prep_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#ai-to-ae-prep)
 
 ![AI → AE Prep](images/ai-to-ae-prep.jpg)
 
-#### AE Setup (`AE_Setup.jsx`) · After Effects · v1.3
+#### AE Setup (`AE_Setup.jsx`) · After Effects · v1.4
 One click after you import the files from AI → AE Prep: cleans layer names, applies blend modes and track mattes from
 the layer names, crops each comp back to its frame, centres anchor points and files the footage. Nothing moves on screen; one Undo.
 Guide: [`guides/AE_Setup_GUIDE.txt`](guides/AE_Setup_GUIDE.txt) · Both together: [`guides/Prep_and_Setup_WORKFLOW.txt`](guides/Prep_and_Setup_WORKFLOW.txt) · [Video](https://panlamb.github.io/portfolio/tools/#ae-setup)

@@ -1,4 +1,4 @@
-AE Setup v1.3 · After Effects · one click after importing AI_to_AE_Prep files: clean names, blend modes, track mattes, comp back to its frame, centred anchors, tidy project
+AE Setup v1.4 · After Effects · one click after importing AI_to_AE_Prep files: clean names, blend modes, track mattes, comp back to its frame, centred anchors, tidy project
 After Effects script by Panos Lambrakis · panlamb.github.io/portfolio/tools/
 ==========================================================================================
 
@@ -37,10 +37,12 @@ Windows and Mac. Track mattes use the AE 2023+ method when it exists and fall ba
 -------------
 Typical workflow (storyboard → animation-ready comps):
 1. In Illustrator, run AI_to_AE_Prep on the storyboard (see AI_to_AE_Prep_GUIDE.txt).
-   For the frame step, tick "Artboard grows to the background that sticks out" in Prep.
+   (Prep 3.12 and later always grows the artboard for the frame step; older Prep: tick "Artboard grows to the
+   background that sticks out".)
 2. In After Effects: File > Import > File… > select the .ai files Prep made.
    Import As: Composition – Retain Layer Sizes. (Not "Footage", not plain "Composition".)
 3. In the Project panel, select the comps (Ctrl/Cmd-click for several).
+   Editable text (optional): if Prep wrote a .text.json, run AE_TextFromAI on each comp first.
 4. File > Scripts > AE_Setup.jsx (or Run Script File…).
 5. In the dialog, leave everything ticked and press OK.
 6. Read the report. Done: animate.
@@ -191,6 +193,7 @@ Layer names still end in "/file.ai"
 
 10. VERSION HISTORY
 -------------------
+1.4  English dialog, report and messages. Same steps; works with AI_to_AE_Prep 3.21 (hidden MATTE layers too).
 1.3  Frame anywhere in the comp ("FRAME WxH @x,y" from AI_to_AE_Prep 3.0); deletes the "frame · guides" layer.
 1.2  Fix: "Illegal use of reserved word" in After Effects.
 1.1  Dialog with one checkbox per step; project organisation; anchor points to the centre.
