@@ -43,15 +43,6 @@ Instantly inverts the timeline stacking order of any selected layers with a sing
 
 ![Reverse Layer Order panel](images/reverse-layer-order.png)
 
-#### Social Formats Pro (`SocialFormatsPro.jsx`)
-One-click multi-format generation from an active master comp. Instantly generates auto-centered and scaled compositions for:
-* **9:16 Vertical** (1080x1920)
-* **1:1 Square** (1080x1080)
-* **4:5 Portrait** (1080x1350)
-* **Batch All Formats**
-
-![Social Formats Pro panel](images/social-formats-pro.png)
-
 #### Text Stagger Splitter (`TextStaggerSplitter.jsx`)
 Splits a text layer into per-line, per-word, or per-character layers (or shape layers via "Create Shapes from Text") while preserving exact original position, then staggers the in-points of any selected layers by a configurable frame step. Can optionally auto-precompose the split result.
 
@@ -117,6 +108,22 @@ Tidies heavy comps by precomposing related layers without changing the picture. 
 * **Precompose** — the selected layers become one precomp.
 
 Parents, children and track mattes always stay together; blending modes keep working (Collapse Transformations on the new layer); all-3D groups keep the comp's camera and lights. Options: crop to the content with a margin, keep top nulls in the main comp (a linked copy drives the layers inside), bake expressions to keyframes first. Every Make is one Undo; Find runs in short steps, so After Effects stays responsive on large comps.
+
+#### SocialFormatsPro (`SocialFormatsPro.jsx`) · v3.1
+Guide: [`guides/SocialFormatsPro_GUIDE.txt`](guides/SocialFormatsPro_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#social-formats-pro)
+
+![SocialFormatsPro](images/social-formats-pro.jpg)
+
+One master comp, every social format, and a check against the apps' buttons. Two tabs:
+* **Formats** — 9:16, 4:5, 1:1, 3:4, 16:9, 2:3, 1.91:1, 4:3 or any custom size. Scale Fit, Fill, Fit inside the safe area or 100 %; layers named bg, logo and disclaimer get their own placement (fill the frame, safe-area corner, safe-area bottom), everything else hangs on one null. Optional safe-area guide, platform overlay on 9:16, Render Queue, and a report of text, logo and disclaimer layers outside the safe area or under a button, with the time. Re-runs get numbered names; one Undo.
+* **Safe Zones** — TikTok, Instagram Reels, Instagram Stories, YouTube Shorts and Meta ads drawn on any vertical comp as guide layers that never render; View switch; check of the selected layers.
+
+#### SocialFormatsPro_AI (`SocialFormatsPro_AI.jsx`) · Illustrator · v3.1
+Guide: [`guides/SocialFormatsPro_AI_GUIDE.txt`](guides/SocialFormatsPro_AI_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#social-formats-pro-ai)
+
+![SocialFormatsPro_AI](images/social-formats-pro-ai.jpg)
+
+The Illustrator twin, same sizes, safe areas and platform table. **Formats** copies the active artboard into new artboards (your artboard is not changed), with the bg / logo / disclaimer rules, non-printing safe-area boxes and a check with "Select only the !!". **Safe Zones** draws the platforms on every 9:16 artboard on a locked, non-printing layer. Run it with *File > Scripts > Other Script…*.
 
 ---
 
