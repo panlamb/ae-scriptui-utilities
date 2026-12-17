@@ -1,0 +1,352 @@
+SmartProxyAnalyzer v1.8 · After Effects panel · finds your heaviest comps, renders them to ProRes 4444 proxies and keeps those proxies up to date
+=============================================================================================================================================
+
+
+WHAT IT SOLVES
+--------------
+Big projects preview slowly. A few pre-comps (particles, glows, 3D, 4K footage, deep nesting) usually do most of the
+damage, but finding them by hand and managing proxies for them is tedious: you render, you set the proxy, you edit the
+comp, the proxy is now out of date and nobody notices, the final render accidentally uses a proxy, old proxy files pile
+up on the drive.
+
+SmartProxyAnalyzer gives every comp a Heaviness Score, lists them heaviest first, renders the ones you pick to
+Apple ProRes 4444 (with alpha) and sets the file as the comp's proxy. It remembers a fingerprint of everything that
+changes the picture, so it can tell you when a proxy is out of date ("stale"). It renders in the background with
+aerender (After Effects' own renderer) and switches each proxy on by itself when it is finished, and it checks by
+itself that your final render ignores proxies.
+QUICK PROXY does all of it in one click.
+
+A proxy is not a pre-render: the comp stays where it is, with no duplicate layers. Turn the proxy off and you work
+on the live comp again.
+
+You see at a glance what plays from a proxy: while a proxy is ON, the comp and every layer that uses it in the
+timeline take the Fuchsia label colour, and the proxy files are listed in a "_Proxies" folder of the Project panel.
+
+Long jobs run in short steps of about 150 ms, so After Effects stays responsive, even on projects with hundreds of
+comps and thousands of layers. Every long job shows progress and can be stopped with Stop or Esc.
+
+
+INSTALL
+-------
+1. Copy SmartProxyAnalyzer.jsx into the ScriptUI Panels folder:
+   Windows: C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\
+   macOS:   /Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/
+   (Use "ScriptUI Panels", not the plain "Scripts" folder, so it can dock.)
+2. Turn on: Edit > Preferences > Scripting & Expressions > "Allow Scripts to Write Files and Access Network"
+   (macOS: After Effects > Settings > Scripting & Expressions). The panel writes proxy files and starts the
+   background renderer, so it needs this.
+3. Restart After Effects.
+4. Open it from Window > SmartProxyAnalyzer.jsx. Dock it wherever you like; it resizes with the frame.
+Background render: uses aerender, which is installed with After Effects (Windows: the "Support Files" folder;
+macOS: the After Effects folder). Nothing else to install.
+
+
+HOW TO USE
+----------
+A. The fast way (QUICK PROXY)
+   1. Save your project.
+   2. Click QUICK PROXY · one click.
+   3. Read the one confirmation (which pre-comps, why, where) and click Yes.
+   4. Keep working. The project is saved, a separate After Effects renderer renders the proxies from a copy of it,
+      and each proxy switches on by itself when it is finished (the list shows "rendering..." until then).
+   When all went well there is no closing message; the status line at the bottom says what happened.
+
+B. Step by step
+   1. Choose where proxies go (Storage).
+   2. Click Scan. The list fills with every comp, heaviest first. Proxy files the panel made are then checked in depth
+      ("Checking n proxies"): until that finishes their state shows "?".
+   3. Select comps (Ctrl/Cmd-click, Shift-click, or Select High).
+   4. Tick Half resolution if you want it. Render in background is on by default.
+   5. Click Render & Set Proxy (Selected).
+   6. Work. Use Toggle Selected / Toggle All to switch proxies on and off.
+   7. Queue your final render as usual: if it would use proxies, the panel offers to fix it by itself.
+
+C. After editing comps that have proxies
+   Click Scan. Out-of-date proxies show "stale". Select them and render again (or use QUICK PROXY).
+
+D. After moving the project or the drive
+   Click Scan, then Relink Missing.
+
+
+THE PANEL
+---------
+QUICK PROXY · one click (top)
+   Scans the pre-comps (comps used inside other comps) and picks:
+   - every High pre-comp without an up-to-date proxy (no proxy, file missing, or stale), and
+   - every pre-comp whose proxy is stale,
+   leaving out comps that are already covered by a parent's proxy, comps whose parent is in the same batch (the
+   parent's proxy covers them), comps used with Collapse Transformations, and comps already rendering.
+   One confirmation, then: ProRes 4444 + alpha, half resolution, in the background (if aerender cannot start,
+   After Effects renders them and says so at the end).
+   No other questions: if the custom drive is missing it uses the project folder and tells you at the end.
+   It turns on "Pre-comps only" in the list (only for this session) so you see what it looked at.
+
+Storage
+   Project folder (_AE_Proxies next to the .aep) - default. Files go to <project folder>/_AE_Proxies/<project name>/.
+   Custom / external drive - files go to <your folder>/<project name>/. Type the path or click Browse...
+   The choice and the path are remembered (After Effects preferences). If the custom folder cannot be reached (drive
+   unplugged, folder moved) you get a clear message and the offer to use the project folder for that run.
+   An unsaved project gets an offer to save it first (proxies are named after the project).
+
+Scan
+   Reads the whole project and fills the list. First a quick pass (cheap facts only), then an in-depth check of the
+   proxies this panel made. Both show progress and can be stopped (Stop or Esc). Stopping the in-depth check leaves
+   the list in place with "?" where it did not get to.
+
+Pre-comps only (default off)
+   Lists only comps that are used inside another comp.
+
+Hide Low (default off)
+   Hides comps with a Low score.
+
+Select High
+   Selects every High comp in the list.
+
+The list (multiselect; double-click a row to open that comp)
+   Proxy   ON / OFF / none / missing / rendering..., plus:
+           stale    - the comp changed since the proxy was rendered
+           ?        - not known: not checked yet, the proxy was not made by this panel, or the comp has expression
+                      links that cannot be traced (see Details)
+           covered  - a parent comp's proxy is ON, so this comp is not drawn in that parent anyway
+   Comp    the comp name.
+   Weight  High / Medium / Low and the Heaviness Score (High from 150, Medium from 50).
+   Size    size of the proxy file.
+   Details size, frame rate, layers, nested comps, effects (heavy ones named), 3D, lights and shadows, depth of field,
+           motion blur, adjustment layers, track mattes, 4K+ footage, renderer, how many comps use it, warnings.
+
+Render & Set Proxy (Selected)
+   Renders the selected comps and sets each file as that comp's proxy (proxy switched ON).
+Half resolution (default off)
+   Renders at half size: 4x smaller files, faster renders. After Effects scales the proxy to the comp size.
+Render in background (default on)
+   Saves the project and lets aerender, a separate After Effects renderer, render a copy of it, so you keep working.
+   Each proxy switches on by itself when its file is finished (the panel looks every 5 seconds, and whenever you
+   click into it). Off: After Effects renders them itself and is busy until it ends.
+
+Render Queue check (automatic, no button)
+   Every 5 seconds, and whenever you click into the panel, it looks at the queued items of the Render Queue. An item
+   that does not use "Use No Proxies" is listed once, with the offer to set it. If you say No, it does not ask again
+   about that item.
+
+Toggle Selected
+   Switches the proxy of each selected comp ON or OFF.
+Toggle All
+   If any proxy is ON, switches all OFF; otherwise switches all ON.
+Relink Missing
+   For proxies whose file is gone: looks in the proxy folders for the same file name, otherwise for the newest file
+   of that comp (names contain _id<comp id>_).
+Clean Unused Files
+   Deletes video files in the proxy folder that no project item uses and that no background render is writing. Shows the
+   list and total size and asks first.
+Open Folder
+   Opens the proxy folder in Explorer / Finder.
+
+"_Proxies" folder (Project panel, automatic)
+   Every proxy file the panel sets is also imported into a "_Proxies" folder at the top of the Project panel, so you
+   can find, preview or reveal it. The panel keeps it up to date: a replaced, deleted or cleaned file leaves the
+   folder, a relinked one is imported again. These copies are for reference only: they are not used in any comp, and
+   they do not count as "in use" (Clean Unused Files can still delete an old file). Delete the folder whenever you
+   like; Scan rebuilds it (8 files per Scan, imports are slow).
+
+Label colour (timeline, automatic)
+   While a comp's proxy is ON, the comp (Project panel) and every layer that uses it (in its parent comps' timelines)
+   take label 13, Fuchsia in the default label set. When the proxy goes OFF, is missing or is removed, each of them
+   gets its own colour back. The original colours are kept in the After Effects preferences. A colour you change by
+   hand on such a layer is left alone. Scan brings all colours in line after edits made outside the panel.
+
+Status line (bottom)
+   What the last action did, and how long it took: for example "Scan: 4.2 s, 31 steps, longest 160 ms".
+Folder line (bottom)
+   The proxy folder, number of video files in it and their total size.
+
+
+WHAT HAPPENS
+------------
+Scan
+   Changes nothing. Quick pass: reads, per layer, its source, switches (3D, adjustment, motion blur, track matte),
+   type (light, camera) and effect names; per comp: size, frame rate, renderer and proxy. From these it builds one
+   index (which comp is used where, with Collapse Transformations or not) and the scores. In-depth check: reads every
+   keyframe, value, expression, mask, text and effect of the comps whose proxy this panel made, and their nested comps.
+
+Heaviness Score
+   Each visible layer counts 1, plus: each effect 2 (heavy ones more: e.g. Particular 15, Element 20, Camera Lens
+   Blur 10, Pixel Motion Blur 12, Glow 4), effects on adjustment layers x1.5, adjustment layer 2, 3D layer 1,
+   light 2 (+6 if it casts shadows), camera with depth of field 6, motion blur 2 (if the comp has motion blur on),
+   track matte 1.5, 4K footage 4 (6K and up 6). The sum is multiplied by resolution (1080p = 1), frame rate
+   (30 fps = 1) and renderer (Cinema 4D x2, Advanced 3D x1.6, Ray-traced x2.5). Nested comps add half of their own
+   score, or 2 if their proxy is ON. The score compares comps within your project; it is not a time in seconds.
+
+Render & Set Proxy
+   1. Reads the selected comps in depth (fingerprint).
+   2. Pauses the other queued items of the Render Queue.
+   3. Adds one Render Queue item per comp: Best Settings, Use No Proxies, Full or Half resolution, time span = the
+      whole comp from 0. Output module: a template with "ProRes 4444" in its name if you made one, otherwise
+      "High Quality with Alpha", otherwise "Lossless with Alpha", otherwise another template with alpha. Never an
+      image sequence or H.264.
+   4. File name: <comp name>_id<comp id>_fp<fingerprint>_<date-time>.mov - a new name every time, so a file is never
+      overwritten.
+   5. In the background: saves the project, copies it to <drive>\_AE_render\ (a path aerender can open), starts aerender on that copy
+      (a small .bat / .sh file there, run minimized), takes its items out of the Render Queue, queues your paused
+      items again and saves the project once more, so the saved file is as you left it.
+      Not in the background: After Effects renders the queue itself, then your paused items are queued again.
+   6. When a file is finished: sets it as the comp's proxy and switches the proxy ON. The previous proxy file is
+      deleted only if it is inside a proxy folder of this panel and nothing else uses it. When a background job is
+      done, its copy of the project, its script and its log are deleted (the log stays if something failed).
+      The file is also imported into the "_Proxies" folder and the comp and its layers take the proxy label colour.
+
+Stale detection
+   The fingerprint covers keyframes (times, values, interpolation, ease, spatial tangents), values, expressions,
+   effects and masks (and whether they are switched on), text, shapes, layer switches, in/out points, parents,
+   blending modes, footage (file path and modification date), solids, comp settings, and every nested comp. Layers of
+   other comps read by expressions in the form comp("Name").layer("Layer") or comp("Name").layer(3) (for example an
+   outside control null) are included, together with their parents. Links it cannot follow (a comp name built in the
+   expression, footage("...") data files) are named in Details and the state shows "?".
+
+Background render
+   The panel keeps the list of renders it is waiting for in the After Effects preferences, so it survives a restart.
+   A file counts as finished when its QuickTime structure is complete and aerender has exited (or its size has not
+   changed for 5 seconds). If aerender exits without finishing a file, the panel shows the last lines of its log.
+   Why not Media Encoder: "Queue in AME" ignores the output module and renders with Media Encoder's last preset
+   (often H.264 .mp4) under its own file names, so the proxy could not be found and set.
+
+Settings remembered (After Effects preferences): storage choice, custom path, Pre-comps only, Hide Low, Half
+resolution, Render in background, the waiting background renders, the original label colours of marked comps and
+layers, and where the "_Proxies" folder is.
+
+
+THE REPORT
+----------
+There is no separate report. Messages:
+- After a render (not after QUICK PROXY when all went well): "n of m proxies rendered and set (template, half
+  resolution). Old proxy files deleted: k." plus the folder and any notes (comps that failed, drive fallback).
+- Background renders: "n proxies finished and switched on: names" in the status line; a message with the log's last
+  lines if one failed.
+- Render Queue check: the queued items that may use proxies, with their current "Proxy Use" setting.
+- Clean Unused Files: the files it would delete, their total size, then how many it deleted.
+- Status line timing: "<job>: <seconds> s, <steps> steps, longest <ms> ms". If "longest" is often above 300 ms on
+  your machine, please send that line with a bug report.
+
+
+UNDO AND SAFETY
+---------------
+- Setting proxies, toggles and relinks are undoable (Edit > Undo), one undo step per action or per linked render.
+  When more than 8 proxies are toggled at once, the label colours follow in short steps of their own (separate undo
+  steps). If you undo a toggle, click Scan to bring the colours back in line.
+- Rendering and deleting files cannot be undone. Deleted proxy files do not go to the Recycle Bin / Trash.
+- The panel deletes only video files inside its own proxy folders, only when no project item uses them and Media
+  Encoder is not writing them. Clean Unused Files always asks first.
+- Stopping a job (Stop / Esc) before the render changes nothing in the project. Stopping while comps are being added
+  to the Render Queue removes the items it added and restores your own queued items.
+- Your own Render Queue items are paused during a proxy render and queued again afterwards.
+
+
+LIMITS
+------
+- Blocking by nature: rendering in After Effects keeps After Effects busy until the render ends, and Windows may
+  show "Not Responding" meanwhile (Esc stops it; use Render in background to keep working). The background render
+  saves the project twice (before and after preparing it), which takes a few seconds on a big project. Saving an
+  unsaved project, likewise.
+- The background renderer is a second After Effects process: it uses memory and CPU while you work.
+- The in-depth read of big comp trees can take minutes on a very large project (it reads every keyframe). After
+  Effects stays usable meanwhile; the progress window shows where it is, and Stop leaves the results so far.
+- Edits you make while a check is running can show a proxy as stale that is not; scan again.
+- With a proxy ON, a pre-comp that the parent uses with Collapse Transformations is drawn flat: its 3D layers no
+  longer react to the parent's camera and lights in the preview. The panel warns ("COLLAPSED in ...") and QUICK
+  PROXY skips such comps. Final renders are not affected when they use "Use No Proxies".
+- Expression links built at run time (comp(someName), footage("data.json")) cannot be traced; they are flagged "?".
+- A proxy that was not made by this panel has no fingerprint: its state is always "?".
+- Background renders link only while the project is open in After Effects (they wait for the next time).
+- Needs a ProRes 4444 or alpha-capable output template. Recent After Effects versions include "High Quality with
+  Alpha"; if yours does not, see TROUBLESHOOTING.
+- Audio is switched off in the proxy output module where After Effects allows it.
+- The Heaviness Score is an estimate from the project structure, not a measured render time.
+- Label 13 is Fuchsia only in the default label set; if you renamed or recoloured your labels, it is whatever label
+  13 is for you. Labels the panel sets are not undone by Undo alone (see UNDO AND SAFETY).
+- If you renumber layers by hand (move them) between Scans, the panel finds them again by the layer's source.
+- aerender cannot open paths with a double space or special characters (%, !, ^, &, |, <, >, non-English
+  letters). Proxy folders use the project name with single spaces; the copy of the project for aerender goes to
+  <drive>\_AE_render\ (or another folder without such characters). If none can be found, After Effects renders.
+- Tested in After Effects on Windows. macOS uses the same code but has not been tested on a Mac yet: please report
+  what you see.
+
+
+TROUBLESHOOTING
+---------------
+"After Effects does not let scripts write files."
+   Cause: the scripting preference is off. Fix: Edit > Preferences > Scripting & Expressions > "Allow Scripts to Write
+   Files and Access Network" (macOS: After Effects > Settings), then try again.
+"The custom proxy folder is not reachable"
+   Cause: the external drive is unplugged or the folder moved. Fix: plug it in, or pick another folder with Browse...,
+   or click Yes to use the project folder for this run.
+"Could not create the proxy folder"
+   Cause: no write access, or the drive is full / read-only. Fix: choose another folder.
+"No Apple ProRes 4444 / alpha output template found"
+   Cause: the default output templates were removed or renamed. Fix: Edit > Templates > Output Module > New:
+   Format QuickTime, Video Codec Apple ProRes 4444, Channels RGB + Alpha; name it with "ProRes 4444" in the name.
+"The background render could not start"
+   Cause: aerender was not found next to After Effects, the project could not be saved or copied, or scripts may not
+   run commands. Fix: check INSTALL step 2, save the project yourself, or click Yes to render in After Effects.
+"The background render of ... never started"
+   Cause: on Windows the panel starts aerender through a small .vbs file (Windows Script Host). If Windows Script Host
+   is turned off or blocked by security software, nothing runs; the panel notices after 90 seconds. Fix: untick
+   Render in background, or allow Windows Script Host (wscript.exe).
+"The background render ended without finishing ..."
+   Cause: aerender stopped (missing footage or plug-in in the render process, out of memory, disk full). The message
+   shows the end of its log, the launcher's own steps (<name>_diag.txt: project copy found or missing, aerender
+   exit code) and what aerender printed (<name>_out.txt); the files stay in <drive>\_AE_render\. Fix: solve what the log says and render
+   again, or untick Render in background.
+After Effects shows "Not Responding" while proxies render
+   Cause: rendering in After Effects (Render in background off, or it could not start) keeps After Effects busy until
+   the render ends; Windows then labels the window "Not Responding". It is still rendering. Fix: wait, or press Esc
+   to stop the render. To keep working, tick Render in background (QUICK PROXY uses it by itself).
+"The Render Queue is rendering"
+   Cause: a render is running. Fix: wait until it ends.
+"Busy: ... is running"
+   Cause: another job of the panel is still running. Fix: wait, or press Stop / Esc in the progress window.
+"... ended: another project was opened"
+   Cause: you opened another project during a job. Fix: click Scan in the new project.
+A proxy shows "?"
+   Cause: not checked yet, made outside this panel, or untraceable expression links (see Details). Fix: Scan; for
+   foreign proxies render a new one with the panel if you want stale detection.
+A proxy shows "stale" but you changed nothing visible
+   Cause: something that can change the picture changed (an ease, a hidden effect value, a footage file's date).
+   Fix: render again, or ignore it.
+A background render finished but the proxy is not on
+   Cause: the file is still being written, or the project was closed meanwhile. Fix: click into the panel; it links
+   finished files at once.
+The final render looks low-resolution
+   Cause: a Render Queue item uses proxies and you answered No to the panel's check. Fix: in the Render Queue set
+   Render Settings > Proxy Use > Use No Proxies.
+A layer keeps the Fuchsia colour after its proxy went off
+   Cause: the proxy was switched off outside the panel (in the Project panel or by Undo). Fix: click Scan.
+The "_Proxies" folder shows missing footage
+   Cause: a proxy file was deleted outside the panel. Fix: click Scan; it removes copies of files that are gone.
+The list columns look cut off on macOS
+   Cause: ScriptUI column widths on docked panels. Fix: make the panel wider; the Details column scrolls.
+
+
+VERSION HISTORY
+---------------
+1.8 (17 Dec 2026) - First public release. Tested in After Effects on Windows on a real client-size project:
+    background render with aerender, proxies switched on by themselves, "_Proxies" folder and label colours.
+    macOS: the same ExtendScript, background render through the shell; not yet tested on a Mac.
+Development (14 Dec 2026, 1.0 to 1.7), the lessons that shaped it:
+    - Media Encoder ignores the output module and file name when a script sends it comps, so proxies could not be
+      found and set. The background render uses aerender instead.
+    - On Windows a script that starts a long process and waits for it freezes After Effects ("Not Responding").
+      aerender is now started through a small .vbs that returns at once.
+    - aerender cannot open project paths with a double space. The copy for it goes to <drive>\_AE_render\.
+    - aerender in After Effects 2026 returns before the After Effects it starts has opened the project. The
+      launcher now waits for those processes before it tidies up.
+    - Added on request: the "_Proxies" folder and the Fuchsia label on comps and layers that play from a proxy.
+    Large-project design from 1.0: every long job in ~150 ms steps with progress, Stop and Esc. Simulation of a
+    300-comp, 7,821-layer project at 150 microseconds per After Effects call: Scan 17 s, no step over 250 ms.
+
+TERMS
+-----
+Free to use in personal and commercial projects. Provided as is, without warranty: keep a copy of your files.
+Please don't resell or re-upload the script; link to panlamb.github.io/portfolio/tools/ instead.
+Found a bug, or it does not work? Email panos.lambrakis@gmail.com with: the script and version, your
+After Effects version and Windows or Mac, what you did, what you expected, what happened, and
+screenshots (the error or the report, the Timeline panel, the panel settings).
+Questions or commissions: panos.lambrakis@gmail.com
