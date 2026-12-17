@@ -1,0 +1,173 @@
+SocialFormatsPro v3.1 · After Effects panel · turns one main comp into every social format and shows where TikTok, Reels, Stories and Shorts cover your video
+
+WHAT IT SOLVES
+One animation has to go out as 9:16 (Reels, TikTok, Shorts, Stories), 4:5 and 1:1 feed posts, sometimes 16:9 for
+YouTube or 1.91:1 for a LinkedIn ad. Rebuilding each comp by hand takes an hour: new size, background stretched,
+logo pushed back into a corner, disclaimer moved up, every layer re-centred. On vertical video the apps then draw
+their own buttons, caption and username on top of your titles.
+SocialFormatsPro does both jobs in one panel:
+- Formats tab: copies the main comp into the formats you tick (8 known sizes or your own W x H). Layers named
+  bg / logo / disclaimer get their own placement rule; everything else hangs on one null in the centre, so you
+  can move or scale the whole layout in one go. It adds a safe-area guide, the platform interface overlay on
+  9:16, and a report of text, logo and disclaimer layers that leave the safe area.
+- Safe Zones tab: the TikTok / Instagram Reels / Instagram Stories / YouTube Shorts (and Meta ads) interface as labelled outlines on
+  any vertical comp, as guide layers that never render, plus a check of the layers you select.
+(The Safe Zones tab was the separate SafeZoneOverlay panel 1.1. Overlays made with SafeZoneOverlay are
+recognised: same layer comments, so View, Check and Remove work on them.)
+
+INSTALL
+Windows: copy SocialFormatsPro.jsx into
+  C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\
+Mac: copy it into
+  /Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/
+Restart After Effects, then open it with Window > SocialFormatsPro.jsx and dock it.
+One-off use: File > Scripts > Run Script File... (opens as a floating window).
+The script writes no files and needs no network: "Allow Scripts to Write Files and Access Network" is not needed.
+If you had SafeZoneOverlay.jsx installed, you can remove it once this version works for you.
+
+HOW TO USE
+A. Make the formats
+  1. Select the main comp in the Project panel (or open it in the viewer).
+  2. Name the special layers (optional): the background "BG" (or bg, background, backdrop), the logo "Logo",
+     the legal line "Disclaimer" (or legal). Greek names (φόντο, λογότυπο, νομικό) work too.
+  3. Formats tab: tick the formats you need. For another size tick Custom and type W and H in px.
+  4. Choose Scale and the 9:16 safe area (see THE PANEL). Defaults suit a 16:9 master.
+  5. Click "Make ticked formats". The new comps appear in the project folder "_Social_Versions".
+  6. Read the report. "!!" lines name layers that leave the safe area or sit under an app button.
+  7. Open each new comp, select the null [SOCIAL_LAYOUT_MASTER] and move / scale it to taste; fix the "!!" layers.
+B. Check a vertical comp against the apps
+  1. Open the 9:16 comp. Safe Zones tab: tick the platforms (TikTok, Reels, Stories, Shorts by default).
+  2. Click "Add / update overlay". Use View to see one platform at a time.
+  3. Select titles, subtitles, logo, credit; click "Check selected layers".
+C. Review render with the overlay visible: tick "Show in render", click Add / update; untick and update again
+   before the final render.
+D. Remove the overlay: "Remove overlay".
+
+THE PANEL
+Formats tab
+  Scale (default Fit): how every layer without a name rule is scaled, through the centre null.
+    Fit: whole frame visible: the whole master fits inside the new frame (from 16:9 to 9:16 = 56.25 %; this is
+      what v2.0 called Fit Width).
+    Fill: frame covered, edges cropped: no empty bars; the sides (or top and bottom) are cut (16:9 to 9:16 =
+      177.8 %).
+    Fit inside the safe area: the whole master fits inside the safe area of the new format.
+    Same size (100 %), centred: no scaling.
+  9:16 safe area (default House rule):
+    House rule (y 270-1248, ads-safe): x 120-960, y 270-1248, and x up to 838 below y 840 (the right-hand
+      buttons). Safe for organic posts and for Meta ads.
+    Organic posts (TikTok + Reels + Stories + Shorts): the box all four leave clear: x 60-940, y 260-1530.
+    All other formats use a margin of 6 % of the short side on every edge (65 px at 1080).
+    A custom size with a 9:16 ratio (e.g. 720x1280) is treated as 9:16, scaled.
+  Options
+    Name rules: bg / logo / disclaimer (on): bg fills the new frame (cover), centred. Logo: its top-left goes to
+      the top-left of the safe area, at most 40 % of the safe width. Disclaimer: its bottom centre goes to the
+      bottom centre of the safe area, at most the safe width. Each is measured over the layer's whole time
+      (start, end and 8 moments between), so an animated logo stays inside.
+    Independent copies of the precomps (on): every precomp inside gets its own copy ("<name>_9x16"), so editing
+      one format never changes another. Off: all formats share the same precomps.
+    Safe area guide (on): a locked red guide layer "[Safe Zones]" tints everything outside the safe area. Never
+      renders.
+    9:16: add the platform UI overlay (on): the overlay of the Safe Zones tab, with that tab's settings, on every
+      9:16 result.
+    Check text, logo, disclaimer after converting (on): the report lists every text layer and every logo /
+      disclaimer layer: OK, or !! with what it touches and when.
+    Add to the Render Queue (off).
+  Formats to make: 9:16 1080x1920 (Reels / TikTok / Shorts / Stories), 4:5 1080x1350 (feed), 1:1 1080x1080,
+    3:4 1080x1440 (Instagram grid), 16:9 1920x1080 (YouTube / LinkedIn), 2:3 1000x1500 (Pinterest), 1.91:1
+    1200x628 (LinkedIn / Facebook link ads), 4:3 1440x1080. Ticked by default: 9:16, 4:5, 1:1.
+    Custom W x H px: 16 to 8192 each. Typing a number ticks Custom.
+    All / None: tick or untick the list.
+  Make ticked formats: runs.
+Safe Zones tab
+  Platforms: TikTok, Instagram Reels, Instagram Stories, YouTube Shorts (on), Meta ads (off; Meta's guardrail for paid Stories and
+    Reels: top 14 %, bottom 35 %, sides 6 %, disclaimer band to 40 %), Common safe box (on: tints everything
+    outside the area all ticked platforms leave clear and prints its size).
+  Instagram Stories (on): organic Stories (not ads). Keep clear about 250 px at the top (progress bar, profile
+    name, close) and about 340 px at the bottom (Send message, like, share), at 1080x1920. Drawn as two "keep
+    clear" bands plus the buttons inside them; the check reports "under Instagram Stories / Top 250 px: keep clear"
+    or "Bottom 340 px". Its own safe box: x 60-1010, y 260-1570. Figures from third-party guides (Dec 2026); Meta
+    publishes no number for organic Stories. For Stories ads use "Meta ads".
+  Display: Labels (on), Each platform's safe box (green dashed, on), Tint inside the elements (12 %, on),
+    Show in render (off = guide layers), Opacity % (5-100, default 80).
+  Add / update overlay: builds it; an existing overlay in the comp is replaced.
+  View: All / TikTok / Instagram Reels / YouTube Shorts / Meta ads / None. Switches layers, no rebuild.
+  Check selected layers: report only, changes nothing.
+  Remove overlay: removes the overlay layers and their precomps if nothing else uses them.
+
+WHAT HAPPENS
+Make ticked formats, for each format:
+  1. Duplicates the main comp (and, with Independent copies, every precomp inside it, at any depth) and names it
+     "<main>_<format>" (e.g. Main_9x16, Main_720x1280). If that name exists, it adds a number: "Main_9x16 2".
+     Nothing existing is overwritten. The copy goes to the folder "_Social_Versions".
+  2. Measures the bg / logo / disclaimer layers on the old frame, then sets the new comp size.
+  3. Moves and scales those layers (keyframes included; motion-path handles scaled too).
+  4. Adds the null [SOCIAL_LAYOUT_MASTER] and parents every other layer without a parent to it (locked layers
+     are unlocked for this and locked again), centres it and sets the Scale.
+  5. Adds the guide, the overlay (9:16), the Render Queue item, as ticked; then runs the check.
+Add / update overlay: one precomp per platform "[UI] <Platform> <W>x<H>" in the folder "_UI Overlays", added on top
+  as locked guide layers with the comment "SZO:<platform>".
+
+THE REPORT
+After Make:
+  == Main_9x16  (1080x1920, scale 56.3 %, rules: 1 bg, 1 logo, 1 disclaimer)   one block per new comp
+     note: <layer>: has a parent, rule skipped        the rule layer follows its parent instead
+     note: <layer>: Position has an expression ...    the script moved its base value; the expression may override
+     note: <layer>: no visible box, rule skipped      empty text or a layer with no size
+     OK   <layer>                                     inside the safe area (and clear of the apps on 9:16) all the time
+     !!   <layer>                                     the lines below say what and when (comp seconds):
+            outside the safe area  2 s - 4.5 s
+            under TikTok · Like  0 s - 10 s
+     -- check stopped with Esc at <layer>
+After Check selected layers: the same OK / !! lines, platform interface only. "(3D layer, checked as 2D)" = depth
+  and camera ignored.
+
+UNDO AND SAFETY
+Make ticked formats is one undo step (Edit > Undo removes all new comps). Add, Remove and each View change are one
+step each. Check changes nothing.
+The main comp is never changed: the script works only on the copies.
+Hold Esc to stop after the current format (made formats stay; Edit > Undo removes them all) or during the check.
+
+LIMITS
+- Rules are measured in 2D: Z rotation and parents are followed; 3D layers, skew, masks and effects that move
+  pixels are not. Layers with a parent never get a rule.
+- Position or Scale expressions on a rule layer may override the move (the report says so).
+- Layers that are not bg / logo / disclaimer are scaled as one block. Text that was readable at 1920 wide can be
+  small at 56 %: use Fill or scale the null, then check the report.
+- The interface positions are approximate (organic posts on a 1080x1920 frame, from published safe-zone guides
+  checked in December 2026). Apps change their layout; treat the overlay as a guide and check one real upload.
+  TikTok and YouTube Shorts ads publish no numeric safe zone.
+- Very large comps (thousands of layers): the copy and the parenting run in AE's own time, with progress text;
+  the check samples each layer up to ~60 times. Expect seconds to a minute, not a freeze; untick the check for speed.
+- Every number lives in the PLATFORMS, HOUSE_916 and FORMATS tables at the top of the file.
+
+TROUBLESHOOTING
+"select the main comp ..." → no comp is active. Click it in the Project panel or open it, then click again.
+"tick at least one format" → the format list is empty and Custom is off.
+"custom size must be two whole numbers from 16 to 8192 px" → fix W / H.
+The new comps look tiny → Scale was Fit on a 16:9 master. Choose Fill, or scale the null [SOCIAL_LAYOUT_MASTER].
+The logo did not move → its name has no "logo", it has a parent, or its Position has an expression (see notes).
+"Main_9x16 2" appeared → a Main_9x16 already existed. Delete the old one if you don't need it.
+"could not be parented to the null" → the layer could not take a parent (e.g. it is the track matte of a layer
+  with a parent). It stays where it was in the new frame: move it by hand.
+The overlay shows in my render → "Show in render" was on. Untick it and click Add / update again.
+The panel is empty after install → the file is in Scripts/ instead of Scripts/ScriptUI Panels/.
+"Social Formats Pro error: ... (line N)" or "ERROR: ..." in the report → send the message and a screenshot to the
+  contact below.
+Found a bug? Email panos.lambrakis@gmail.com with what you did, what you expected and a screenshot of the panel
+and the report.
+
+VERSION HISTORY
+3.1 (17 Dec 2026): Instagram Stories as its own platform (overlay, View, check, Organic safe area now
+  y 260-1530).
+3.0 (17 Dec 2026): merged with SafeZoneOverlay 1.1 (Safe Zones tab); whole interface in English; 8 known formats
+  + custom W x H; scale modes Fit / Fill / Fit inside the safe area / 100 %; 9:16 safe area House rule or Organic;
+  re-runs get numbered names instead of duplicates; rule layers measured over their whole time; notes for
+  parents and expressions; motion-path handles scaled; progress text + Esc; check of text / logo / disclaimer
+  after converting; platform overlay on every 9:16 result. Illustrator twin: SocialFormatsPro_AI 3.0.
+2.0 (Nov 2026): name rules (bg / logo / disclaimer), our own safe zones, unlock before parenting, independent
+  precomp copies, All formats button, optional Render Queue.
+1.x: 9:16 / 1:1 / 4:5 copies with Fit Width or 100 %.
+
+TERMS
+Free to use in personal and commercial projects. Do not resell or re-upload the script.
+Panos Lambrakis · Motion Designer · panos.lambrakis@gmail.com · panlamb.github.io/portfolio
