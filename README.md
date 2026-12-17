@@ -118,6 +118,13 @@ One master comp, every social format, and a check against the apps' buttons. Two
 * **Formats** — 9:16, 4:5, 1:1, 3:4, 16:9, 2:3, 1.91:1, 4:3 or any custom size. Scale Fit, Fill, Fit inside the safe area or 100 %; layers named bg, logo and disclaimer get their own placement (fill the frame, safe-area corner, safe-area bottom), everything else hangs on one null. Optional safe-area guide, platform overlay on 9:16, Render Queue, and a report of text, logo and disclaimer layers outside the safe area or under a button, with the time. Re-runs get numbered names; one Undo.
 * **Safe Zones** — TikTok, Instagram Reels, Instagram Stories, YouTube Shorts and Meta ads drawn on any vertical comp as guide layers that never render; View switch; check of the selected layers.
 
+#### SocialFormatsPro_AI (`SocialFormatsPro_AI.jsx`) · Illustrator · v3.1
+Guide: [`guides/SocialFormatsPro_AI_GUIDE.txt`](guides/SocialFormatsPro_AI_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#social-formats-pro-ai)
+
+![SocialFormatsPro_AI](images/social-formats-pro-ai.jpg)
+
+The Illustrator twin, same sizes, safe areas and platform table. **Formats** copies the active artboard into new artboards (your artboard is not changed), with the bg / logo / disclaimer rules, non-printing safe-area boxes and a check with "Select only the !!". **Safe Zones** draws the platforms on every 9:16 artboard on a locked, non-printing layer. Run it with *File > Scripts > Other Script…*.
+
 ---
 
 ### Installation
