@@ -109,7 +109,7 @@ Tidies heavy comps by precomposing related layers without changing the picture. 
 
 Parents, children and track mattes always stay together; blending modes keep working (Collapse Transformations on the new layer); all-3D groups keep the comp's camera and lights. Options: crop to the content with a margin, keep top nulls in the main comp (a linked copy drives the layers inside), bake expressions to keyframes first. Every Make is one Undo; Find runs in short steps, so After Effects stays responsive on large comps.
 
-#### SocialFormatsPro (`SocialFormatsPro.jsx`) · v3.1
+#### SocialFormatsPro (`SocialFormatsPro.jsx`) · v3.2.2
 Guide: [`guides/SocialFormatsPro_GUIDE.txt`](guides/SocialFormatsPro_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#social-formats-pro)
 
 ![SocialFormatsPro](images/social-formats-pro.jpg)
@@ -117,6 +117,7 @@ Guide: [`guides/SocialFormatsPro_GUIDE.txt`](guides/SocialFormatsPro_GUIDE.txt) 
 One master comp, every social format, and a check against the apps' buttons. Two tabs:
 * **Formats** — 9:16, 4:5, 1:1, 3:4, 16:9, 2:3, 1.91:1, 4:3 or any custom size. Scale Fit, Fill, Fit inside the safe area or 100 %; layers named bg, logo and disclaimer get their own placement (fill the frame, safe-area corner, safe-area bottom), everything else hangs on one null. Optional safe-area guide, platform overlay on 9:16, Render Queue, and a report of text, logo and disclaimer layers outside the safe area or under a button, with the time. Re-runs get numbered names; one Undo.
 * **Safe Zones** — TikTok, Instagram Reels, Instagram Stories, YouTube Shorts and Meta ads drawn on any vertical comp as guide layers that never render; View switch; check of the selected layers.
+* **New in v3.2.2** — safe-area presets (Studio, Meta Reels Ad with or without disclaimer, two TikTok In-Feed presets) shared by guide, placement and check; a format is Done only when every text, logo and legal layer, also inside precomps, passes in every frame where it must be readable; Render Queue only for Done comps, guides off and read back; removing an overlay never deletes a comp.
 
 #### SocialFormatsPro_AI (`SocialFormatsPro_AI.jsx`) · Illustrator · v3.1
 Guide: [`guides/SocialFormatsPro_AI_GUIDE.txt`](guides/SocialFormatsPro_AI_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#social-formats-pro-ai)
