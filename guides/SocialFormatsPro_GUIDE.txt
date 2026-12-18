@@ -1,4 +1,4 @@
-SocialFormatsPro v3.1 · After Effects panel · turns one main comp into every social format and shows where TikTok, Reels, Stories and Shorts cover your video
+SocialFormatsPro v3.2.2 · After Effects panel · turns one main comp into every social format and shows where TikTok, Reels, Stories and Shorts cover your video
 
 WHAT IT SOLVES
 One animation has to go out as 9:16 (Reels, TikTok, Shorts, Stories), 4:5 and 1:1 feed posts, sometimes 16:9 for
@@ -20,7 +20,8 @@ Windows: copy SocialFormatsPro.jsx into
   C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\
 Mac: copy it into
   /Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/
-Restart After Effects, then open it with Window > SocialFormatsPro.jsx and dock it.
+Restart After Effects, then open it with Window > SocialFormatsPro.jsx and dock it. It replaces an older
+SocialFormatsPro.jsx (same file name).
 One-off use: File > Scripts > Run Script File... (opens as a floating window).
 The script writes no files and needs no network: "Allow Scripts to Write Files and Access Network" is not needed.
 If you had SafeZoneOverlay.jsx installed, you can remove it once this version works for you.
@@ -31,14 +32,20 @@ A. Make the formats
   2. Name the special layers (optional): the background "BG" (or bg, background, backdrop), the logo "Logo",
      the legal line "Disclaimer" (or legal). Greek names (φόντο, λογότυπο, νομικό) work too.
   3. Formats tab: tick the formats you need. For another size tick Custom and type W and H in px.
-  4. Choose Scale and the 9:16 safe area (see THE PANEL). Defaults suit a 16:9 master.
+  4. Choose Scale, the 9:16 safe-area preset and the margin (see THE PANEL). Defaults suit a 16:9 master.
+     Optional: a comp marker "LAYOUT" where everything is in its final place (else the current time is used).
   5. Click "Make ticked formats". The new comps appear in the project folder "_Social_Versions".
-  6. Read the report. "!!" lines name layers that leave the safe area or sit under an app button.
+  6. Read the report: each format is Done, Needs check or Failed. Done means checked for delivery: the check was
+     on, ran to the end, and every text, logo and legal layer (also inside precomps) passed in every frame where it
+     must be readable. "NOT CONFIRMED" and "check:" lines say what to
+     look at; "!!" lines name layers that leave the safe area or sit under an app button while readable.
   7. Open each new comp, select the null [SOCIAL_LAYOUT_MASTER] and move / scale it to taste; fix the "!!" layers.
 B. Check a vertical comp against the apps
   1. Open the 9:16 comp. Safe Zones tab: tick the platforms (TikTok, Reels, Stories, Shorts by default).
   2. Click "Add / update overlay". Use View to see one platform at a time.
-  3. Select titles, subtitles, logo, credit; click "Check selected layers".
+  3. Select titles, subtitles, logo, credit; click "Check selected layers". On a comp made by Formats it uses the
+     same safe area (preset, margin, notch) that Formats stored on that comp; on any other comp the preset and
+     margin chosen in the Formats tab. The first report line says which.
 C. Review render with the overlay visible: tick "Show in render", click Add / update; untick and update again
    before the final render.
 D. Remove the overlay: "Remove overlay".
@@ -50,19 +57,35 @@ Formats tab
       what v2.0 called Fit Width).
     Fill: frame covered, edges cropped: no empty bars; the sides (or top and bottom) are cut (16:9 to 9:16 =
       177.8 %).
-    Fit inside the safe area: the whole master fits inside the safe area of the new format.
+    Fit inside the safe area: the whole master fits inside the safe area of the new format, centred on the
+      usable safe area (left of the bottom-right notch), not on the frame.
     Same size (100 %), centred: no scaling.
-  9:16 safe area (default House rule):
-    House rule (y 270-1248, ads-safe): x 120-960, y 270-1248, and x up to 838 below y 840 (the right-hand
-      buttons). Safe for organic posts and for Meta ads.
+  9:16 safe area (preset, default Studio). The red guide, the placement and the check all use the same area,
+  bottom-right notch included:
+    Studio (house rule, as in 3.1): x 120-960, y 270-1248, and x up to 838 below y 840 (the right-hand buttons).
     Organic posts (TikTok + Reels + Stories + Shorts): the box all four leave clear: x 60-940, y 260-1530.
-    All other formats use a margin of 6 % of the short side on every edge (65 px at 1080).
-    A custom size with a 9:16 ratio (e.g. 720x1280) is treated as 9:16, scaled.
+    Meta Reels Ad: top 14 %, bottom 35 %, sides 6 %: x 65-1015, y 269-1248.
+    Meta Reels Ad with disclaimer: bottom 40 %: x 65-1015, y 269-1152.
+    TikTok In-Feed Standard LTR (Custom): as Studio, but x up to 780 below y 840. CUSTOM means: not checked
+      against TikTok's own template file (TikTok publishes the template as a download, no numbers). 780 follows a
+      published measurement; check one real ad preview.
+    TikTok In-Feed With Anchor (Custom): y 270-906 (room for a 4-line caption and the anchor), x up to 840 from
+      y 360 (the buttons start higher). Also Custom, not official.
+    A custom size with a 9:16 ratio (e.g. 720x1280) uses the same preset, scaled.
+  Other formats: margin (default 65) px at 1080, on every edge, scaled with the short side (1:1 and 4:5 = 65 px).
+  Reference frame: the comp marker LAYOUT on the main comp, else the current time. Logo, legal and bg are measured
+    there. Layer markers READ with a duration say exactly when that layer must be readable; every READ marker
+    counts, to the frame (a READ one frame long checks exactly that frame). If the reference frame is outside the layer (or outside all its READ parts), the layer is measured at
+    the nearest frame where it must be readable, and the report says so.
   Options
-    Name rules: bg / logo / disclaimer (on): bg fills the new frame (cover), centred. Logo: its top-left goes to
-      the top-left of the safe area, at most 40 % of the safe width. Disclaimer: its bottom centre goes to the
-      bottom centre of the safe area, at most the safe width. Each is measured over the layer's whole time
-      (start, end and 8 moments between), so an animated logo stays inside.
+    Name rules: bg / logo / disclaimer (on). They do not follow the Scale setting: each is scaled like the frame
+      (Fit) at most, and less when it does not fit.
+      bg: its real shape (rotation included) covers the four corners of the new frame, centred.
+      Logo: its top-left goes to the top-left of the safe area; at most 40 % of the safe width AND 20 % of its height.
+      Disclaimer / legal: its bottom centre goes to the bottom centre of the safe area (left of the notch); at most
+      the safe width AND 22 % of the safe height. If the text ends up under 18 px (at 1080) the report says so.
+      Parented rule layers are placed through their parent (the rig is kept). A logo's own track matte moves with
+      it. Track mattes themselves never get a rule.
     Independent copies of the precomps (on): every precomp inside gets its own copy ("<name>_9x16"), so editing
       one format never changes another. Off: all formats share the same precomps.
     Safe area guide (on): a locked red guide layer "[Safe Zones]" tints everything outside the safe area. Never
@@ -70,8 +93,14 @@ Formats tab
     9:16: add the platform UI overlay (on): the overlay of the Safe Zones tab, with that tab's settings, on every
       9:16 result.
     Check text, logo, disclaimer after converting (on): the report lists every text layer and every logo /
-      disclaimer layer: OK, or !! with what it touches and when.
-    Add to the Render Queue (off).
+      disclaimer layer, also those inside precomps ("End card > Legal"), in the new comp's time and pixels: OK, or
+      !! with what it touches and when. Every frame where a layer must be readable is checked; frames outside
+      (entry / exit) are sampled and reported as animated. A logo or legal with no size or opacity 0 where it must
+      be readable fails. Off: every format is Needs check ("nothing was verified for delivery").
+    Add Done comps to the Render Queue (off): only comps with the result Done. Each item is first unticked and the
+      untick is read back (if it cannot be confirmed, the item is removed); it is ticked to render only after Guide
+      Layers = All Off has been set and read back. If that fails the item is
+      removed; if even the removal fails, the report names the item and says whether it is unticked.
   Formats to make: 9:16 1080x1920 (Reels / TikTok / Shorts / Stories), 4:5 1080x1350 (feed), 1:1 1080x1080,
     3:4 1080x1440 (Instagram grid), 16:9 1920x1080 (YouTube / LinkedIn), 2:3 1000x1500 (Pinterest), 1.91:1
     1200x628 (LinkedIn / Facebook link ads), 4:3 1440x1080. Ticked by default: 9:16, 4:5, 1:1.
@@ -91,61 +120,94 @@ Safe Zones tab
     Show in render (off = guide layers), Opacity % (5-100, default 80).
   Add / update overlay: builds it; an existing overlay in the comp is replaced.
   View: All / TikTok / Instagram Reels / YouTube Shorts / Meta ads / None. Switches layers, no rebuild.
-  Check selected layers: report only, changes nothing.
-  Remove overlay: removes the overlay layers and their precomps if nothing else uses them.
+  Check selected layers: report only, changes nothing. Sampled preview (fast). Lines "under <app>" compare with the
+    app interface only and are not an approval of the safe-area preset; the Formats report is the delivery check.
+  Remove overlay: removes the overlay layers of this comp only. Source comps are never deleted (3.2.2): the
+    "[UI] ..." comps stay in "_UI Overlays"; delete the ones you no longer need by hand.
 
 WHAT HAPPENS
-Make ticked formats, for each format:
+Make ticked formats, for each format (one format failing does not stop the others):
   1. Duplicates the main comp (and, with Independent copies, every precomp inside it, at any depth) and names it
      "<main>_<format>" (e.g. Main_9x16, Main_720x1280). If that name exists, it adds a number: "Main_9x16 2".
-     Nothing existing is overwritten. The copy goes to the folder "_Social_Versions".
-  2. Measures the bg / logo / disclaimer layers on the old frame, then sets the new comp size.
-  3. Moves and scales those layers (keyframes included; motion-path handles scaled too).
-  4. Adds the null [SOCIAL_LAYOUT_MASTER] and parents every other layer without a parent to it (locked layers
-     are unlocked for this and locked again), centres it and sets the Scale.
-  5. Adds the guide, the overlay (9:16), the Render Queue item, as ticked; then runs the check.
+     Nothing existing is overwritten. The copy goes to the folder "_Social_Versions". The main comp never changes.
+  2. Sets the new comp size, adds the null [SOCIAL_LAYOUT_MASTER] and parents every other layer without a parent to
+     it (locks restored even after an error). Cameras and lights are not put on the null.
+  3. Rule layers, parents first: measured at the reference frame, moved and scaled. Keyframes, easing (speeds
+     scaled with the move), motion-path handles, separated dimensions and expressions are kept. Nothing is baked.
+     Values are written from the value before the expression, and a property the move does not change is not
+     written at all. The visible result is then measured; if an expression shifts it, the base value is corrected
+     once, else the layer is reported.
+  4. Verifies each rule layer in every frame of the part where it must be readable: around the reference frame,
+     while it keeps half its opacity and 80 % of its size (bg: its full size), or all its READ markers. A rule
+     counts only after it passes. Entry / exit animations outside that part are reported, never cut. A logo's track
+     matte: if it is the logo's child it follows the logo and is not moved again; a separate matte gets the same
+     move. Logo and matte must still line up after every correction, else NOT CONFIRMED.
+  5. Adds the guide and the overlay (9:16). Overlay layers "SZO:..." that came with the main comp and would render
+     are set to guide layers in this copy only (the main comp keeps them as they are). Writes the line
+     "SocialFormatsPro: preset=<key>; margin=<px>" into the comp's comment (other comment lines kept). Runs the
+     check and gives the format a result: Done, Needs check or Failed. A failed format removes only the comps it made itself (its copy and its precomp copies), never the
+     main comp, older items or other formats. Render Queue: Done comps only.
 Add / update overlay: one precomp per platform "[UI] <Platform> <W>x<H>" in the folder "_UI Overlays", added on top
   as locked guide layers with the comment "SZO:<platform>".
 
 THE REPORT
-After Make:
-  == Main_9x16  (1080x1920, scale 56.3 %, rules: 1 bg, 1 logo, 1 disclaimer)   one block per new comp
-     note: <layer>: has a parent, rule skipped        the rule layer follows its parent instead
-     note: <layer>: Position has an expression ...    the script moved its base value; the expression may override
-     note: <layer>: no visible box, rule skipped      empty text or a layer with no size
-     OK   <layer>                                     inside the safe area (and clear of the apps on 9:16) all the time
-     !!   <layer>                                     the lines below say what and when (comp seconds):
-            outside the safe area  2 s - 4.5 s
-            under TikTok · Like  0 s - 10 s
-     -- check stopped with Esc at <layer>
-After Check selected layers: the same OK / !! lines, platform interface only. "(3D layer, checked as 2D)" = depth
+The title line counts the results: "8 format(s): 6 done, 1 need a check, 1 failed". "Done" is used only when
+nothing needs a check. Then one block per format:
+  [Done] / [Needs check] / [Failed]  Main_9x16  (1080x1920, scale 56.3 %)  rules ok: 1 bg, 1 logo, 1 disclaimer
+     FAILED: <error>                                   the format could not be made; the others went on
+     NOT CONFIRMED: <layer>: <why>                     a logo, legal or bg whose placement could not be confirmed
+     check: <layer>: <what>                            two logos at once, legal too small, a 3D camera, non-square
+                                                       pixels, expressions that read the original comp, ...
+     info: <what>                                      safe area used, matte moved, entry / exit animation, RQ
+     OK   <layer>                                      inside the safe area and clear of the apps while readable
+     !!   <layer>                                      the lines below say what and when (timecode):
+            outside the safe area  0:00:02:00 - 0:00:04:12
+            under TikTok · Like  0:00:00:00 - 0:00:10:00
+            entry / exit, left as animated: outside the safe area  0:00:00:00 - 0:00:00:12
+     -- check stopped with Esc at <layer>: N item(s) not checked      the format is Needs check
+     NOT CONFIRMED: <layer>: could not be measured, not checked        the format is Needs check
+     NOT CONFIRMED: End card > Legal: the precomp uses Time Remapping, not checked
+After Check selected layers: the first line names the safe area and where it came from, then the same OK / !!
+  lines (sampled preview). "(3D layer, checked as 2D)" = depth
   and camera ignored.
 
 UNDO AND SAFETY
 Make ticked formats is one undo step (Edit > Undo removes all new comps). Add, Remove and each View change are one
 step each. Check changes nothing.
 The main comp is never changed: the script works only on the copies.
-Hold Esc to stop after the current format (made formats stay; Edit > Undo removes them all) or during the check.
+Hold Esc to stop after the current format (made formats stay; Edit > Undo removes them all) or during the check
+(the format being checked becomes Needs check and is not queued).
 
 LIMITS
-- Rules are measured in 2D: Z rotation and parents are followed; 3D layers, skew, masks and effects that move
-  pixels are not. Layers with a parent never get a rule.
-- Position or Scale expressions on a rule layer may override the move (the report says so).
+- Rules work in 2D: Z rotation and parents are followed; 3D rule layers, 3D parents, skew, masks and effects that
+  move pixels are not. A 3D rule layer is left in place and reported. Camera rigs are not converted (reported).
+- Non-square pixels: sizes are worked out as square pixels (reported).
+- A track matte used by more than one layer stays on the null; the logo moves by its rule and the report asks for a
+  manual check.
+- Expressions are never rewritten. One that names a copied comp (comp("Main")) still reads the original: reported.
 - Layers that are not bg / logo / disclaimer are scaled as one block. Text that was readable at 1920 wide can be
   small at 56 %: use Fill or scale the null, then check the report.
 - The interface positions are approximate (organic posts on a 1080x1920 frame, from published safe-zone guides
   checked in December 2026). Apps change their layout; treat the overlay as a guide and check one real upload.
-  TikTok and YouTube Shorts ads publish no numeric safe zone.
-- Very large comps (thousands of layers): the copy and the parenting run in AE's own time, with progress text;
-  the check samples each layer up to ~60 times. Expect seconds to a minute, not a freeze; untick the check for speed.
-- Every number lives in the PLATFORMS, HOUSE_916 and FORMATS tables at the top of the file.
+  The TikTok presets are Custom, not checked against TikTok's template files.
+- Very large comps (thousands of layers): copy, parenting and checks run in AE's own time, with progress text.
+  The check now reads every readable frame of animated layers; still layers are read once. Expect longer runs than
+  3.2.1 on long animated comps; unticking the check is faster but nothing is then Done.
+- Layers inside precomps: checked up to 3 precomp levels deep. A precomp with Time Remapping, or deeper nesting, is
+  reported as not checked (Needs check). Outside a collapsed precomp, the part outside its frame is clipped.
+- Every number lives in the PLATFORMS, PRESETS and FORMATS tables at the top of the file.
 
 TROUBLESHOOTING
 "select the main comp ..." → no comp is active. Click it in the Project panel or open it, then click again.
 "tick at least one format" → the format list is empty and Custom is off.
 "custom size must be two whole numbers from 16 to 8192 px" → fix W / H.
 The new comps look tiny → Scale was Fit on a 16:9 master. Choose Fill, or scale the null [SOCIAL_LAYOUT_MASTER].
-The logo did not move → its name has no "logo", it has a parent, or its Position has an expression (see notes).
+The logo did not move → its name has no "logo", it is 3D, it is a track matte, or the report says NOT CONFIRMED
+  with the reason.
+"Needs check" although the comp looks right → read the "check:" lines; the tool marks Done only what it could
+  confirm. Fix or accept, then render by hand (the Render Queue option skips these comps).
+"zero size or not on screen at the reference frame" → the layer animates in. Put a LAYOUT marker on the main comp
+  where everything is in place, and run again.
 "Main_9x16 2" appeared → a Main_9x16 already existed. Delete the old one if you don't need it.
 "could not be parented to the null" → the layer could not take a parent (e.g. it is the track matte of a layer
   with a parent). It stays where it was in the new frame: move it by hand.
@@ -157,6 +219,27 @@ Found a bug? Email panos.lambrakis@gmail.com with what you did, what you expecte
 and the report.
 
 VERSION HISTORY
+3.2.2 (18 Dec 2026): Done = checked for delivery (check off, Esc during the check or a layer that cannot be
+  measured -> Needs check, not queued); text / logo / legal inside precomps checked in the output comp's time and
+  pixels; every real frame of every readable part checked (integer frames, entry / exit kept); no size or opacity 0
+  where a logo / legal must be readable fails; preset + margin stored on each output comp, used by Check selected
+  layers (same safe area and notch); Remove / Update overlay removes layers only, never source comps; overlay
+  layers inherited from the main comp become guide layers in the copy; a logo's child matte is not moved twice and
+  logo / matte alignment is verified; Fit inside the safe area centred on the usable safe area; Render Queue:
+  untick confirmed first.
+3.2.1 (18 Dec 2026): Remove / Update overlay deletes only comps the panel built and nobody uses; every READ marker
+  counts, a reference frame outside the layer moves to its nearest readable frame; no double expression (values
+  from before the expression, nothing written without a move, visible position verified); Render Queue item
+  unticked until Guide Layers = All Off is confirmed, honest report if removal fails; a failed format removes only
+  its own copies; locks restored in finally around replaceSource.
+3.2 (18 Dec 2026): safe-area presets per placement (Studio = 3.1 zones, Meta Reels Ad, Meta Reels Ad with
+  disclaimer, TikTok Standard / With Anchor marked Custom); one area for guide, placement and check; margin of the
+  other formats in px; logo / legal fitted by width and height, independent of Scale; legal legibility warning;
+  guards against 0 / NaN / Infinity; rotated bg covers the frame corners; reference frame (LAYOUT marker or current
+  time) and readable part (READ marker); easing speeds kept; parented rule layers placed through the parent; logo
+  track mattes moved along; two logos at once, expression references, 3D cameras and non-square pixels reported;
+  per-format result Done / Needs check / Failed, a failing format no longer stops the others; Render Queue only for
+  Done comps with Guide Layers = All Off.
 3.1 (17 Dec 2026): Instagram Stories as its own platform (overlay, View, check, Organic safe area now
   y 260-1530).
 3.0 (17 Dec 2026): merged with SafeZoneOverlay 1.1 (Safe Zones tab); whole interface in English; 8 known formats
