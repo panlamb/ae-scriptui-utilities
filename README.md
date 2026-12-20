@@ -127,7 +127,9 @@ Guide: [`guides/SocialFormatsPro_AI_GUIDE.txt`](guides/SocialFormatsPro_AI_GUIDE
 The Illustrator twin, same sizes, safe areas and platform table. **Formats** copies the active artboard into new artboards (your artboard is not changed), with the bg / logo / disclaimer rules, non-printing safe-area boxes and a check with "Select only the !!". **Safe Zones** draws the platforms on every 9:16 artboard on a locked, non-printing layer. Run it with *File > Scripts > Other Script…*.
 
 #### SmartProxyAnalyzer (`SmartProxyAnalyzer.jsx`) · v1.8
-Guide: [`guides/SmartProxyAnalyzer_GUIDE.txt`](guides/SmartProxyAnalyzer_GUIDE.txt) · [Tools page](https://panlamb.github.io/portfolio/tools/#smart-proxy-analyzer)
+Guide: [`guides/SmartProxyAnalyzer_GUIDE.txt`](guides/SmartProxyAnalyzer_GUIDE.txt) · [Video](https://panlamb.github.io/portfolio/tools/#smart-proxy-analyzer)
+
+![SmartProxyAnalyzer](images/smart-proxy-analyzer.jpg)
 
 Finds the pre-comps that slow a big project down and turns them into proxies without stopping you. **Scan** gives every comp a Heaviness Score (effects, 3D, lights, 4K footage, nesting…) and lists them heaviest first. **QUICK PROXY** picks the heavy pre-comps and renders them to ProRes 4444 with alpha in the background (aerender, a second After Effects process), then switches each proxy on by itself. A fingerprint of everything that changes the picture marks a proxy **stale** when the comp changes. Proxy files are listed in a `_Proxies` folder and proxied comps and their layers take the Fuchsia label. Toggle, Relink Missing, Clean Unused Files, and an automatic check that the final render uses *Use No Proxies*. Long jobs run in ~150 ms steps with progress and Esc, so After Effects stays responsive on large projects. Tested on Windows; macOS not yet tested.
 
