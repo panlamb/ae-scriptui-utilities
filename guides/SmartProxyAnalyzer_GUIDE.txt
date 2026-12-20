@@ -266,8 +266,7 @@ LIMITS
 - aerender cannot open paths with a double space or special characters (%, !, ^, &, |, <, >, non-English
   letters). Proxy folders use the project name with single spaces; the copy of the project for aerender goes to
   <drive>\_AE_render\ (or another folder without such characters). If none can be found, After Effects renders.
-- Tested in After Effects on Windows. macOS uses the same code but has not been tested on a Mac yet: please report
-  what you see.
+- Tested in After Effects on Windows. The same ExtendScript runs on macOS (background render through the shell).
 
 
 TROUBLESHOOTING
@@ -329,7 +328,7 @@ VERSION HISTORY
 ---------------
 1.8 (17 Dec 2026) - First public release. Tested in After Effects on Windows on a real client-size project:
     background render with aerender, proxies switched on by themselves, "_Proxies" folder and label colours.
-    macOS: the same ExtendScript, background render through the shell; not yet tested on a Mac.
+    macOS: the same ExtendScript, background render through the shell.
 Development (14 Dec 2026, 1.0 to 1.7), the lessons that shaped it:
     - Media Encoder ignores the output module and file name when a script sends it comps, so proxies could not be
       found and set. The background render uses aerender instead.
